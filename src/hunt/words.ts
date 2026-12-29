@@ -1,7 +1,11 @@
 import type { Bug, Copy, Measured, Words } from '../types.ts';
 import { readable } from './colour.ts';
 
-const shorten = (text: string, most: number) => (text.length > most ? `${text.slice(0, most - 1)}…` : text);
+/** An attribute's value on one line, and not too long. It keeps its closing quote. */
+function shorten(value: string) {
+  const line = value.replace(/\s+/g, ' ');
+  return line.length > 60 ? `${line.slice(0, 58)}…${line.match(/^["']/)?.[0] ?? ''}` : line;
+}
 
 /** The attributes that help someone find the element in their own code. */
 const USEFUL = /^(id|class|name|type|src|href|role|title|for|alt|content|aria-.*)$/;
@@ -12,12 +16,11 @@ function openingTag(html: string) {
   if (!tag) return '<element>';
   const attributes = [...tag[2].matchAll(/([\w:-]+)(?:=("[^"]*"|'[^']*'|[^\s"']+))?/g)]
     .filter(([, name]) => USEFUL.test(name))
-    .map(([, name, value]) => (value ? ` ${name}=${shorten(value, 60)}` : ` ${name}`));
+    .map(([, name, value]) => (value ? ` ${name}=${shorten(value)}` : ` ${name}`));
   return `<${tag[1]}${attributes.join('')}>`;
 }
 
 const add = (tag: string, attribute: string) => tag.replace(/^<([\w-]+)/, `<$1 ${attribute}`);
-const without = (tag: string, name: string) => tag.replace(new RegExp(` ${name}=("[^"]*"|'[^']*'|[^\\s>]+)`), '');
 
 type Rule = {
   title: string;
@@ -35,15 +38,19 @@ const nameless = (thing: string, missing: string, attribute = 'aria-label'): Rul
 const unlabelled = (title: string, why: string, label: string): Rule => ({
   title,
   why,
-  code: (tag) => [tag, `<label for="name">${label}</label>\n${add(without(tag, 'id'), 'id="name"')}`],
+  code: (tag) => {
+    const id = tag.match(/ id=("[^"]+"|'[^']+'|[^\s"'>]+)/)?.[1];
+    return [tag, `<label for=${id ?? '"name"'}>${label}</label>\n${id ? tag : add(tag, 'id="name"')}`];
+  },
 });
 
 const RULES: Record<string, Rule> = {
   'color-contrast': {
     title: 'Too faint to read',
-    why: ({ contrastRatio, expectedContrastRatio }) =>
-      `The text and its background are too alike${contrastRatio && expectedContrastRatio ? `: ${contrastRatio} to 1. Text this size needs ${parseFloat(expectedContrastRatio)} to 1` : ''}.`,
+    why: ({ contrastRatio, expectedContrastRatio, opacity }) =>
+      `The text and its background are too alike${contrastRatio && expectedContrastRatio ? `: ${contrastRatio} to 1. Text this size needs ${parseFloat(expectedContrastRatio)} to 1` : ''}.${opacity ? ' It is also see-through, which makes it fainter.' : ''}`,
     code: (tag, measured) => {
+      if (measured.opacity) return [`opacity: ${measured.opacity};`, 'opacity: 1; /* then check the colour again */'];
       const colour = readable(measured);
       return [measured.fgColor ? `color: ${measured.fgColor};` : tag, colour ? `color: ${colour};` : 'Change the background: no text colour can be read on it.'];
     },
@@ -51,11 +58,11 @@ const RULES: Record<string, Rule> = {
   'target-size': {
     title: 'Too small to tap',
     why: ({ width, height }) => `${width && height ? `This is ${Math.round(width)} by ${Math.round(height)} pixels. ` : ''}A finger needs at least 24 by 24, or more empty space around it.`,
-    code: (tag) => [tag, 'min-width: 24px; min-height: 24px;'],
+    code: (tag) => [tag, 'display: inline-block; min-width: 24px; min-height: 24px;'],
   },
   'image-alt': {
     title: 'Picture with no description',
-    why: 'Someone who can’t see it may only hear its file name, or nothing at all.',
+    why: 'Someone who can’t see it may only hear its file name, or nothing at all. If it is only decoration, write alt="".',
     code: (tag) => [tag, add(tag, 'alt="what the picture shows"')],
   },
   'link-name': nameless('Link', 'where it goes'),
@@ -63,7 +70,7 @@ const RULES: Record<string, Rule> = {
   'input-button-name': nameless('Button', 'what it does'),
   'summary-name': nameless('Button', 'what it opens'),
   'frame-title': nameless('Frame', 'what is inside', 'title'),
-  label: unlabelled('Field with no label', 'Nothing tells a screen reader what to type here.', 'What to type'),
+  label: unlabelled('Field with no label', 'Nothing tells a screen reader what this is for.', 'What it is for'),
   'select-name': unlabelled('List with no label', 'A screen reader reads the choices, and never what they are for.', 'What to choose'),
   'html-has-lang': {
     title: 'Page with no language',

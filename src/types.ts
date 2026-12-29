@@ -6,6 +6,8 @@ export type Measured = {
   expectedContrastRatio?: string;
   width?: number;
   height?: number;
+  /** Our own: how see-through the element is with all it is in. Only there when it is not solid. */
+  opacity?: number;
 };
 
 /** One element that has the bug. `where` is a selector that finds it. */

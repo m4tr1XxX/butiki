@@ -52,9 +52,29 @@ test('a fix is written into the element’s own tag', () => {
   assert.equal(said.after, '<img alt="what the picture shows" src="a.png">');
 });
 
-test('a label fix replaces the old id, and never shows two', () => {
-  const said = words(...bug('label', { html: '<input id="q7" type="text">' }));
-  assert.equal(said.after, '<label for="name">What to type</label>\n<input id="name" type="text">');
+test('a label fix keeps the id that is there, or adds one', () => {
+  assert.equal(words(...bug('label', { html: '<input id="q7" type="text">' })).after, '<label for="q7">What it is for</label>\n<input id="q7" type="text">');
+  assert.equal(words(...bug('label', { html: '<input type="text">' })).after, '<label for="name">What it is for</label>\n<input id="name" type="text">');
+});
+
+test('a tick box is not something to type in', () => {
+  const said = words(...bug('label', { html: '<input type="checkbox">' }));
+  assert.ok(!`${said.why} ${said.after}`.includes('to type'), `${said.why} ${said.after}`);
+});
+
+test('a small link gets a fix that works on a link: without inline-block its size is ignored', () => {
+  assert.equal(words(...bug('target-size', { html: '<a href="/">x</a>' })).after, 'display: inline-block; min-width: 24px; min-height: 24px;');
+});
+
+test('a picture may also be only decoration', () => {
+  assert.match(words(...bug('image-alt')).why, /alt=""/);
+});
+
+test('text that is faded gets no new colour', () => {
+  const measured = { fgColor: '#999999', bgColor: '#ffffff', contrastRatio: 2.84, expectedContrastRatio: '4.5:1', opacity: 0.4 };
+  const said = words(...bug('color-contrast', { measured }));
+  assert.equal(said.before, 'opacity: 0.4;');
+  assert.ok(!said.after.includes('#'), said.after);
 });
 
 test('the code it shows keeps only what helps to find the element', () => {
@@ -63,5 +83,6 @@ test('the code it shows keeps only what helps to find the element', () => {
   assert.equal(before('<img title="a > b" src=a.png>'), '<img title="a > b" src=a.png>');
   assert.equal(before('<img\n  src="a.png"\n>'), '<img src="a.png">');
   assert.equal(before('only text'), '<element>');
-  assert.ok(before(`<img src="${'x'.repeat(900)}">`).length < 90);
+  assert.equal(before(`<img src="${'x'.repeat(900)}">`), `<img src="${'x'.repeat(57)}…">`);
+  assert.equal(before('<img class="a\n```\n@someone">'), '<img class="a ``` @someone">');
 });

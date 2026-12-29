@@ -28,6 +28,17 @@ test('it can be started again', async ({ page }) => {
   await expect(moths(page)).toHaveCount(5);
 });
 
+test('when a check fails, it can be tried again', async ({ page }) => {
+  await page.goto('http://demo.test/index.html');
+  await expect(moths(page)).toHaveCount(5);
+  // The next one to read the page trips, once.
+  await page.evaluate(() => Object.defineProperty(document.body, 'childNodes', { configurable: true, get() { delete (document.body as Partial<HTMLElement>).childNodes; throw new Error('Broken on purpose'); } }));
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await expect(page.getByRole('heading', { name: 'The butiki tripped' })).toBeVisible();
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect(moths(page)).toHaveCount(5);
+});
+
 test('on a phone the card is small, and never lies on the bug', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('http://demo.test/index.html');

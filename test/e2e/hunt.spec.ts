@@ -20,6 +20,7 @@ test('no two moths share a place', async ({ page, open, click }) => {
   await open('odd.html');
   await click();
   await expect(moths(page)).toHaveCount(6);
+  await page.evaluate(() => new Promise(requestAnimationFrame)); // a moth gets its place in the next frame
   const at = await moths(page).evaluateAll((all) => all.map((moth) => moth.getBoundingClientRect()).map(({ x, y }) => ({ x, y })));
   for (const a of at) for (const b of at) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(45);
 });

@@ -41,6 +41,7 @@ test('Hold still finishes the hunt at once', async ({ page, open, click }) => {
   await click();
   await expect(moths(page)).toHaveCount(2);
   await moths(page).first().press('Enter');
+  await expect(page.getByRole('button', { name: 'Hold still' })).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'Hold still' }).click();
   await expect(moths(page)).toHaveCount(1, { timeout: 500 });
 });

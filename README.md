@@ -28,7 +28,7 @@ Open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked*
 
 A checker finds only some accessibility problems. It can see that a picture has no description, but not that the description is wrong. So a page with no moths is not a page with no bugs: a person should still try it with a keyboard and a screen reader. The card says how many places need a person to judge.
 
-It does not look inside embedded frames, and Chrome lets no extension onto its own pages or the Web Store.
+It does not look inside embedded frames, and Chrome lets no extension onto its own pages or the Web Store. To use it on a file on your computer, first switch on **Allow access to file URLs** in the extension's details.
 
 ## How it works
 

@@ -17,9 +17,10 @@ const kinds = (n: number) => `${n} ${n === 1 ? 'kind' : 'kinds'} of bugs`;
 export function hunt({ assets, axe, follow }: Options): Hunt {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const over = new AbortController();
-  const scanner = createScanner(axe);
+  const card = createCard({ eat, copy, again: look, still: holdStill, close }, over.signal);
+  const scanner = createScanner(axe, card.stepOut);
   const { repaint, restore } = createRepaint(scanner);
-  const card = createCard({ eat, copy, again: look, still: holdStill, close });
+  const focused = document.activeElement as HTMLElement | null;
   const ctx = card.canvas.getContext('2d')!;
 
   let butiki: Butiki;
@@ -47,7 +48,9 @@ export function hunt({ assets, axe, follow }: Options): Hunt {
     over.abort();
     clearTimeout(pause);
     restore();
+    const inside = card.root.activeElement;
     card.host.remove();
+    if (inside) focused?.focus({ preventScroll: true }); // back to where it was
     butiki?.close();
     return true;
   }
@@ -65,6 +68,7 @@ export function hunt({ assets, axe, follow }: Options): Hunt {
   async function start() {
     looking();
     card.stay();
+    if (!follow) card.focus(); // someone clicked the icon; the demo page starts by itself, and must not take the focus
     let gecko: ImageBitmap;
     [gecko, wings, trunk] = await Promise.all([assets.gecko, assets.wings, assets.trunk].map((bytes) => createImageBitmap(new Blob([bytes], { type: 'image/webp' }))));
     if (over.signal.aborted) return;
@@ -80,7 +84,7 @@ export function hunt({ assets, axe, follow }: Options): Hunt {
       if (event.target !== card.host) butiki.notice({ x: event.pageX, y: event.pageY }, time);
     });
     listen('pointerdown', (event) => {
-      const control = event.target instanceof Element && event.target.closest('butiki-app, a, button, input, select, textarea, label, summary, [role=button]');
+      const control = event.target instanceof Element && event.target.closest('a, button, input, select, textarea, label, summary, [role=button]');
       if (!still && !control) butiki.grab({ x: event.pageX, y: event.pageY }, view());
     });
     requestAnimationFrame(frame);
@@ -101,7 +105,7 @@ export function hunt({ assets, axe, follow }: Options): Hunt {
 
   /** Checks the page from the start. */
   async function look() {
-    restore();
+    const restored = restore();
     for (const moth of moths) moth.button.remove();
     [found, waiting, moths, queue] = [[], [], [], []];
     clearTimeout(pause);
@@ -109,11 +113,12 @@ export function hunt({ assets, axe, follow }: Options): Hunt {
     butiki.leave();
     looking();
     // A huge page can take seconds to check, and nothing is painted meanwhile. So first be sure that the card is.
-    await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
+    await Promise.all([restored, new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)))]);
     try {
       if (!over.signal.aborted) ({ bugs: found, judge } = await scanner.page());
     } catch (error) {
       card.tell({ title: 'The butiki tripped', why: `It could not check this page: ${(error as Error).message}` });
+      card.update({ count: '', eat: '', copy: false, again: true, still: false });
       return;
     }
     if (over.signal.aborted) return;
@@ -219,7 +224,7 @@ export function hunt({ assets, axe, follow }: Options): Hunt {
   }
 
   function remove(moth: Moth) {
-    const focused = card.root.activeElement === moth.button;
+    const under = card.root.activeElement === moth.button;
     moth.button.remove();
     moths = moths.filter((other) => other !== moth);
     queue = queue.filter((other) => other !== moth);
@@ -228,7 +233,7 @@ export function hunt({ assets, axe, follow }: Options): Hunt {
       butiki.leave();
     }
     update();
-    if (focused) card.focus();
+    if (under) card.focus();
   }
 
   /** The page took away what the moth sat on. It moves to another copy if there is one. */
@@ -239,8 +244,10 @@ export function hunt({ assets, axe, follow }: Options): Hunt {
       return;
     }
     lost = true;
+    const hunted = moth === prey;
     remove(moth);
     if (!moths.length) changed();
+    else if (hunted) next();
   }
 
   function copy() {

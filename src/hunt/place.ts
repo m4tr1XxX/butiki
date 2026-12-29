@@ -1,27 +1,23 @@
 import { clamp, distance } from '../maths.ts';
 import type { Bug, Copy, Point } from '../types.ts';
 
-/** What the moth sits beside: an element, or only the words in it. */
-export type Mark = Element | Range;
+/** What the moth sits beside: an element, or only the words in it. A line of text can be much shorter than the box it is in. */
+export type Mark = { el: Element; words: boolean };
 export type Place = { bug: Bug; copy: Copy; mark: Mark; push: number };
 
-/** Where the mark is in the window, or null when there is nothing to see. */
-export function boxOf(mark: Mark): DOMRect | null {
-  const box = mark.getBoundingClientRect();
+let range: Range | undefined;
+
+/** Where the mark is in the window, or null when there is nothing to see, or it is the whole page. */
+export function boxOf({ el, words }: Mark): DOMRect | null {
+  if (el === document.documentElement) return null;
+  if (words) (range ??= document.createRange()).selectNodeContents(el); // each time, because a page can write new ones
+  const box = (words ? range! : el).getBoundingClientRect();
   return box.width > 3 && box.height > 3 ? box : null;
 }
 
 /** Whether all of it is in the window, with some room above and below. */
 export const inWindow = (box: DOMRect, above = 40, below = 20) =>
   box.top > above && box.bottom < innerHeight - below && box.left >= 0 && box.right <= innerWidth;
-
-function markOf(bug: Bug, el: Element): Mark {
-  if (bug.rule !== 'color-contrast') return el;
-  // A line of text can be much shorter than the box it is in.
-  const words = document.createRange();
-  words.selectNodeContents(el);
-  return words;
-}
 
 /** Where a moth lands, on the page: just after a small thing, on the edge of a big one. */
 export function spot(mark: Mark, push: number): Point {
@@ -34,7 +30,7 @@ export function spot(mark: Mark, push: number): Point {
 
 /** How easy it is to see: 3 in the window with nothing over it, 2 further down or up, 1 off to the side, 0 hidden. */
 function ease(el: Element) {
-  const box = boxOf(el);
+  const box = boxOf({ el, words: false });
   if (!box) return 0;
   if (inWindow(box) && el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))) return 3;
   return box.right > 0 && box.left < innerWidth ? 2 : 1;
@@ -44,7 +40,7 @@ function ease(el: Element) {
 function choose(bug: Bug, taken: Point[]): Copy | undefined {
   const copies = bug.copies.filter(({ el }) => el.isConnected).map((copy) => ({ copy, ease: ease(copy.el) }));
   const best = Math.max(...copies.map((one) => one.ease));
-  const room = (copy: Copy) => Math.min(...taken.map((other) => distance(other, spot(copy.el, 0))));
+  const room = (copy: Copy) => Math.min(...taken.map((other) => distance(other, spot({ el: copy.el, words: false }, 0))));
   const good = copies.filter((one) => one.ease === best).map(({ copy }) => ({ copy, room: room(copy) }));
   return (good.find((one) => one.room > 170) ?? good.sort((a, b) => b.room - a.room)[0])?.copy;
 }
@@ -58,7 +54,7 @@ export function place(bugs: Bug[]): Place[] {
   for (const bug of [...bugs].sort((a, b) => a.copies.length - b.copies.length)) {
     const copy = choose(bug, taken);
     if (!copy) continue;
-    const mark = markOf(bug, copy.el);
+    const mark = { el: copy.el, words: bug.rule === 'color-contrast' };
     const push = PUSHES.find((by) => taken.every((other) => distance(other, spot(mark, by)) >= 50)) ?? 0;
     taken.push(spot(mark, push));
     places.set(bug, { bug, copy, mark, push });

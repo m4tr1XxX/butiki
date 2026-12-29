@@ -11,8 +11,13 @@ function make<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, props: Partial<
   return el;
 }
 
+/** Every open dialog that blocks the rest of the page, also those in web components. The newest is not always the last. */
+function modals(root: Document | ShadowRoot = document): Element[] {
+  return [...root.querySelectorAll('*')].flatMap((el) => [...(el.matches('dialog:modal') ? [el] : []), ...(el.shadowRoot ? modals(el.shadowRoot) : [])]);
+}
+
 /** The layer over the page, with the card in its corner. */
-export function createCard(clicks: Clicks) {
+export function createCard(clicks: Clicks, signal: AbortSignal) {
   const button = (textContent: string, className: string, onclick: (event: MouseEvent) => void) => make('button', { type: 'button', textContent, className, onclick });
 
   const canvas = make('canvas', { ariaHidden: 'true' });
@@ -24,7 +29,7 @@ export function createCard(clicks: Clicks) {
   const why = make('p');
   const code = make('pre');
   const note = make('p', { className: 'note' });
-  const link = make('a', { textContent: 'Read more', target: '_blank', rel: 'noopener', hidden: true });
+  const link = make('a', { textContent: 'Read more', target: '_blank', rel: 'noreferrer', hidden: true });
   const eat = button('', 'main', () => clicks.eat());
   const copy = button('Copy the list', '', () => clicks.copy());
   const again = button('Check again', '', () => clicks.again());
@@ -33,10 +38,11 @@ export function createCard(clicks: Clicks) {
     still.ariaPressed = `${on}`;
     clicks.still(on);
   });
+  still.ariaPressed = 'false';
   const close = button('×', 'close', () => clicks.close());
   close.ariaLabel = 'Close';
   copy.ariaLive = 'polite';
-  const card = make('section', { className: 'card', ariaLabel: 'Butiki' },
+  const card = make('section', { className: 'card', ariaLabel: 'Butiki', tabIndex: -1 },
     make('div', { role: 'status' }, count, title, why, code, note),
     link,
     make('div', { className: 'buttons' }, eat, copy, again, still),
@@ -50,22 +56,67 @@ export function createCard(clicks: Clicks) {
   root.adoptedStyleSheets = [sheet];
   root.append(ring, canvas, moths, card);
   host.popover = 'manual';
-  // What happens in here is not the page's business: none of its shortcuts, focus traps or "click outside to close" may react.
-  for (const type of ['pointerdown', 'mousedown', 'mouseup', 'click', 'keydown', 'keyup', 'focusin']) host.addEventListener(type, (event) => event.stopPropagation());
+  // What happens in here is not the page's business: its shortcuts, focus traps and "click outside to close" should not react.
+  // Many of them listen on the document before anything else, so the events are stopped earlier still, and a click is passed on by hand.
+  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'keydown', 'keyup', 'focusin', 'focusout']) {
+    addEventListener(type, (event) => {
+      const path = event.composedPath();
+      const comes = type === 'focusout' && (event as FocusEvent).relatedTarget === host; // the focus leaves the page for the card
+      if (!comes && !path.includes(host)) return;
+      event.stopImmediatePropagation();
+      if (type === 'click') path.find((el) => el instanceof HTMLButtonElement)?.onclick?.(event as PointerEvent);
+    }, { capture: true, passive: true, signal });
+  }
 
-  const dialogs = document.getElementsByTagName('dialog');
+  let outside = false;
+  let tried: Element[] = [];
+  let focused: HTMLElement | null = null;
+
+  /** Whether a click on the card gets to it. Beside an open dialog nothing can be clicked. */
+  function reachable() {
+    const { left, top, width, height } = card.getBoundingClientRect();
+    return host.isConnected && (host.getRootNode() as Document | ShadowRoot).elementFromPoint(left + width / 2, top + height / 2) === host;
+  }
+
+  /** Puts the layer over everything. While a dialog is open only what is inside it can be used, so the layer goes inside. */
+  function stay() {
+    if (signal.aborted || (!outside && reachable())) return;
+    const homes = [...(outside ? [] : modals().reverse()), document.documentElement];
+    if (host.isConnected && homes.length === tried.length && homes.every((home, at) => home === tried[at])) return;
+    tried = homes;
+    focused = (root.activeElement as HTMLElement | null) ?? focused;
+    for (const home of homes) {
+      home.append(host);
+      host.showPopover();
+      if (reachable()) break;
+    }
+    // Moving it took the focus away.
+    if (document.activeElement === document.body) focused?.focus({ preventScroll: true });
+    if (root.activeElement) focused = null;
+  }
+
+  /** Focuses the first thing there is to do, or the card itself while there is nothing. */
+  function focus() {
+    (card.querySelector<HTMLElement>('.buttons button:not([hidden])') ?? card).focus({ preventScroll: true });
+  }
 
   return {
     host,
     root,
     canvas,
+    stay,
+    focus,
 
-    /** Puts the layer over everything. While a dialog is open only what is inside it can be clicked, so the layer goes inside. */
-    stay() {
-      const home = [...dialogs].filter((dialog) => dialog.matches(':modal')).at(-1) ?? document.documentElement;
-      if (host.parentNode === home) return;
-      home.append(host);
-      host.showPopover();
+    /** Steps out of an open dialog while axe-core runs. It takes what lies under this layer for hidden, unless the layer is outside <body>. */
+    async stepOut<Result>(run: () => Promise<Result>) {
+      outside = true;
+      stay();
+      try {
+        return await run();
+      } finally {
+        outside = false;
+        stay();
+      }
     },
 
     tell(message: Message) {
@@ -86,12 +137,14 @@ export function createCard(clicks: Clicks) {
 
     /** Which buttons there are, and the line above the title. */
     update(state: { count: string; eat: string; copy: boolean; again: boolean; still: boolean }) {
+      const at = root.activeElement as HTMLElement | null;
       count.textContent = state.count;
       eat.textContent = state.eat;
       eat.hidden = !state.eat;
       copy.hidden = !state.copy;
       again.hidden = !state.again;
       still.hidden = !state.still;
+      if (at?.hidden) focus(); // keyboard users stay in the card when the button under them goes away
     },
 
     copied() {
@@ -104,11 +157,6 @@ export function createCard(clicks: Clicks) {
       moth.ariaLabel = name;
       moths.append(moth);
       return moth;
-    },
-
-    /** Keyboard users stay where they were when a button under them goes away. */
-    focus() {
-      card.querySelector<HTMLButtonElement>('button:not([hidden])')!.focus();
     },
 
     ring(box: DOMRect | null) {

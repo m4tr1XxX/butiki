@@ -16,7 +16,7 @@ test('the list, ready for an issue or an email', () => {
 
 ## 1. Picture with no description
 
-Someone who can’t see it may only hear its file name, or nothing at all.
+Someone who can’t see it may only hear its file name, or nothing at all. If it is only decoration, write alt="".
 
 Where: \`#logo > img\`
 
@@ -42,4 +42,11 @@ More: https://example.com/contrast
 
 Found with axe-core. A checker finds only some problems, so a person should still try the page.
 `);
+});
+
+test('what the page says stays inside code, so it can’t put a picture or a name into someone’s issue', () => {
+  const hostile = { el, html: '<b>', where: '#a`![](https://x.example/p.png)`', measured: {}, summary: 'Fix `@someone`\n![](https://x.example/p.png)' };
+  const list = report([{ rule: 'some-new-rule', impact: 'minor', help: 'A rule', url: 'https://example.com', copies: [hostile] }], 'https://shop.example/');
+  const outside = list.replace(/```[^]*?```/g, '').replace(/`[^`\n]*`/g, '');
+  assert.ok(!/@someone|x\.example/.test(outside), outside);
 });

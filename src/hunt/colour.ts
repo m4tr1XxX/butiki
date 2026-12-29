@@ -32,8 +32,8 @@ export function mend(text: string, back: string, need: number): string | null {
   return null;
 }
 
-/** The colour that would mend this faint text, or null when only another background can. */
-export function readable({ fgColor, bgColor, expectedContrastRatio }: Measured): string | null {
-  if (!fgColor || !bgColor || !expectedContrastRatio) return null;
+/** The colour that would mend this faint text, or null when none can. The colours measured on see-through text are not its own. */
+export function readable({ fgColor, bgColor, expectedContrastRatio, opacity }: Measured): string | null {
+  if (!fgColor || !bgColor || !expectedContrastRatio || opacity) return null;
   return mend(fgColor, bgColor, parseFloat(expectedContrastRatio));
 }

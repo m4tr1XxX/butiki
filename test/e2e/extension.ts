@@ -5,7 +5,7 @@ const path = (from: string) => fileURLToPath(new URL(from, import.meta.url));
 const EXTENSION = path('../../dist/extension');
 
 /** The extension really installed in a real browser, and `click()` really presses its icon. */
-export const test = base.extend<{ flags: string[]; context: BrowserContext; page: Page; click: () => Promise<void>; open: (name: string) => Promise<void> }>({
+export const test = base.extend<{ flags: string[]; context: BrowserContext; page: Page; click: () => Promise<void>; open: (name: string) => Promise<void>; show: (body: string, head?: string) => Promise<void> }>({
   flags: [[], { option: true }],
 
   context: async ({ flags }, use) => {
@@ -22,6 +22,13 @@ export const test = base.extend<{ flags: string[]; context: BrowserContext; page
 
   /** Opens a file from test/pages. */
   open: async ({ page }, use) => use(async (name) => { await page.goto(`http://butiki.test/${name}`); }),
+
+  /** Opens a page made for one test. */
+  show: async ({ page }, use) => use(async (body, head = '') => {
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Made for a test</title>${head}</head><body style="background: #fff">${body}</body></html>`;
+    await page.route('http://butiki.test/made', (route) => route.fulfill({ contentType: 'text/html', body: html }));
+    await page.goto('http://butiki.test/made');
+  }),
 
   click: async ({ context }, use) => {
     const browser = await context.browser()!.newBrowserCDPSession();
