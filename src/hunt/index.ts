@@ -195,9 +195,11 @@ export function hunt({ assets, axe, follow }: Options): Hunt {
     if (shown) card.aside(boxOf(shown.mark));
   }
 
+  /** Scrolls the page to where the moth sits. In a narrow window the card needs the lower half, so there it goes to the top. */
   function reveal(moth: Moth) {
     const box = boxOf(moth.mark);
-    if (box && !inWindow(box, 90, 60)) moth.copy.el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: still ? 'instant' : 'smooth' });
+    const narrow = innerWidth < 700;
+    if (box && !inWindow(box, 90, narrow ? innerHeight * 0.65 : 60)) moth.copy.el.scrollIntoView({ block: narrow ? 'start' : 'center', inline: 'nearest', behavior: still ? 'instant' : 'smooth' });
   }
 
   /** The butiki has eaten it, so now the card explains it. */
@@ -226,9 +228,7 @@ export function hunt({ assets, axe, follow }: Options): Hunt {
       butiki.leave();
     }
     update();
-    if (!focused) return;
-    if (moths.length) moths[0].button.focus();
-    else card.focus();
+    if (focused) card.focus();
   }
 
   /** The page took away what the moth sat on. It moves to another copy if there is one. */

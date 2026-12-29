@@ -69,13 +69,14 @@ test('the card never lies on what it talks about', async ({ page, open, click })
   }).toBe(false);
 });
 
-test('it works from the keyboard, and the focus is never lost', async ({ page, open, click }) => {
+test('it works from the keyboard: the focus goes on to the card, and the page stays at the bug', async ({ page, open, click }) => {
   await open('odd.html');
   await click();
-  await moths(page).first().focus();
+  await page.getByRole('button', { name: /^Picture with no description/ }).focus();
   await page.keyboard.press('Enter');
   await expect(moths(page)).toHaveCount(5);
-  await expect(moths(page).first()).toBeFocused();
+  await expect(button(page, 'Eat the other 5')).toBeFocused();
+  await expect(page.locator('img')).toBeInViewport();
 });
 
 test('the page scrolls to a moth that gets the focus', async ({ page, open, click }) => {

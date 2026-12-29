@@ -70,6 +70,17 @@ ins::before { content: 'Fix: '; }
 .card button.close { position: absolute; right: 8px; top: 8px; width: 44px; padding: 0; background: none; font-size: 24px; line-height: 1; }
 :is(button, a):focus-visible { outline: 3px solid #fff6df; outline-offset: 2px; box-shadow: 0 0 0 5px #06281e; }
 
+@media (max-width: 480px) {
+  .card { padding: 12px 14px 14px; font-size: 14px; }
+  .count { margin-bottom: 4px; font-size: 13px; }
+  h2 { font-size: 18px; }
+  p { margin-top: 4px; }
+  pre { margin-top: 8px; font-size: 12px; }
+  a { margin-top: 4px; }
+  .buttons { gap: 8px; margin-top: 10px; }
+  .card button { padding: 0 10px; }
+}
+
 @media print {
   :host { display: none !important; }
 }

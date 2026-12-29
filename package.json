@@ -11,6 +11,7 @@
     "types": "tsc",
     "unit": "node --test --experimental-strip-types \"test/unit/*.test.ts\"",
     "e2e": "playwright test",
+    "pack": "npm run build && cd dist/extension && zip -qr ../butiki.zip .",
     "check": "npm run types && npm run unit && npm run build && npm run e2e"
   },
   "dependencies": {

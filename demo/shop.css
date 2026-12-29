@@ -1,0 +1,78 @@
+:root {
+  --wall: #86c9ae;
+  --floor: #1e6a52;
+  --ink: #06281e;
+  --cream: #fff6df;
+  --mango: #ffb524;
+}
+
+* { box-sizing: border-box; }
+body {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100svh;
+  margin: 0;
+  background: var(--floor);
+  color: var(--ink);
+  font: 400 18px/1.45 'Atkinson Hyperlegible', system-ui, sans-serif;
+}
+a, button, input { color: inherit; font: inherit; }
+button { border: 0; border-radius: 3px; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+:is(.about, .news) :focus-visible { outline-color: var(--cream); }
+
+/* What this page is */
+.about { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 4vw; background: var(--ink); color: var(--cream); font-size: 16px; }
+.about p { flex: 1 1 520px; margin: 0; }
+.about a { padding: 10px 0; }
+.about button { min-height: 44px; padding: 0 16px; background: var(--mango); color: var(--ink); font-weight: 700; }
+
+/* The shop */
+main { display: grid; grid-template-rows: 1fr auto; }
+.wall { position: relative; display: flex; flex-direction: column; padding: 0 4vw 28px; background: var(--wall); }
+nav { position: relative; z-index: 1; display: flex; align-items: center; gap: 28px; padding: 12px 0; }
+nav a { padding: 6px 0; text-decoration: none; }
+nav a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.bag { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; background: none; }
+h1 { margin: auto 0 0; font: 400 min(20vw, 38svh) / 0.86 'Dela Gothic One', system-ui; letter-spacing: -0.02em; text-transform: uppercase; }
+.line { position: relative; margin: 24px 0 0; font-size: 26px; line-height: 1.25; }
+
+.lamps { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.lamps li { position: absolute; left: var(--x); top: 0; width: var(--w); padding-top: var(--cord); translate: -50% 0; }
+.lamps li::before { content: ''; position: absolute; left: calc(50% - 1.5px); top: 0; width: 3px; height: var(--cord); background: var(--ink); }
+.lamps li:nth-child(1) { --x: 32%; --w: 11.4vw; --cord: 20svh; }
+.lamps li:nth-child(2) { --x: 76.5%; --w: 10.1vw; --cord: 12svh; }
+.lamps li:nth-child(3) { --x: 90%; --w: 12.9vw; --cord: 31svh; }
+.lamps img { position: relative; display: block; width: 100%; height: auto; }
+.tag { position: absolute; left: calc(50% + 14px); top: calc(var(--cord) - 78px); display: grid; grid-template-columns: auto auto; align-items: center; gap: 0 14px; width: max-content; padding: 8px 10px 8px 14px; border-radius: 3px; background: var(--cream); line-height: 1.25; }
+.tag :is(b, span) { grid-column: 1; }
+.tag :is(.add, .tiny) { grid-area: 1 / 2 / 3 / 3; }
+.lamps li:nth-child(n + 2) .tag { left: auto; right: calc(50% + 14px); }
+.add, .tiny button { padding: 0; background: var(--ink); color: var(--cream); line-height: 1; }
+.add { width: 44px; height: 44px; font-size: 22px; }
+.tiny { display: flex; gap: 3px; }
+.tiny button { width: 15px; height: 15px; font-size: 13px; }
+
+.news { padding: 22px 4vw 26px; border-top: 12px solid #14503d; background: var(--floor); color: var(--cream); }
+.news p { margin: 0 0 12px; font-size: 20px; }
+.news .faint { margin: 14px 0 0; color: #4c9a80; font-size: 18px; }
+form { display: flex; gap: 10px; }
+form input { width: min(320px, 58vw); height: 50px; padding: 0 14px; border: 0; border-radius: 3px; background: var(--cream); color: var(--ink); }
+form button { height: 50px; padding: 0 20px; background: var(--mango); color: var(--ink); font-weight: 700; }
+
+@media (max-width: 760px) {
+  /* Room to scroll everything out from under the card. */
+  html { scroll-padding-top: 100px; }
+  body { padding-bottom: 440px; }
+  .about p { flex-basis: 100%; }
+  nav { gap: 18px; padding: 8px 0; }
+  .lamps { position: relative; inset: auto; height: 340px; margin: -60px -4vw 0; }
+  .lamps li:nth-child(1) { --x: 20%; --w: 94px; --cord: 146px; }
+  .lamps li:nth-child(2) { --x: 52%; --w: 84px; --cord: 92px; }
+  .lamps li:nth-child(3) { --x: 82%; --w: 104px; --cord: 190px; }
+  .lamps li .tag, .lamps li:nth-child(n + 2) .tag { position: relative; left: 50%; right: auto; top: 10px; gap: 0 8px; padding: 6px 6px 6px 10px; font-size: 16px; translate: -50% 0; }
+  h1 { font-size: 27vw; }
+  .line { margin-top: 18px; font-size: 22px; }
+  form input { flex: 1; width: auto; min-width: 0; }
+  form button { flex: none; }
+}

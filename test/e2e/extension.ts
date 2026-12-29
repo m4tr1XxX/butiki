@@ -12,6 +12,8 @@ export const test = base.extend<{ flags: string[]; context: BrowserContext; page
     const args = ['--enable-unsafe-extension-debugging', `--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`, ...flags];
     const context = await chromium.launchPersistentContext('', { channel: 'chromium', args, viewport: { width: 1440, height: 813 } });
     await context.route('http://butiki.test/**', (route) => route.fulfill({ path: path(`../pages${new URL(route.request().url()).pathname}`) }));
+    await context.route('http://demo.test/**', (route) => route.fulfill({ path: path(`../../dist/demo${new URL(route.request().url()).pathname}`) }));
+    await context.route('https://fonts.*/**', (route) => route.abort());
     await use(context);
     await context.close();
   },
