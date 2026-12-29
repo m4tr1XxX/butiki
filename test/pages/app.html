@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><title>A page that changes by itself</title></head>
+  <body>
+    <main><h1>First view</h1><img width="80" height="60"><button></button></main>
+    <script>window.go = () => { document.querySelector('main').innerHTML = '<h1>Second view</h1><a href="/there"></a>'; };</script>
+  </body>
+</html>

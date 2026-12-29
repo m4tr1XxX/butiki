@@ -6,7 +6,7 @@ import { TAGS } from '../../src/hunt/scan.ts';
 import type { Bug, Copy } from '../../src/types.ts';
 
 const bug = (rule: string, copy: Partial<Copy> = {}): [Bug, Copy] => {
-  const whole = { el: null as unknown as Element, html: '<b>', measured: {}, summary: 'What axe-core says about it', ...copy };
+  const whole = { el: null as unknown as Element, html: '<b>', where: 'b', measured: {}, summary: 'What axe-core says about it', ...copy };
   return [{ rule, impact: 'serious', help: 'Help from axe-core', url: '', copies: [whole] }, whole];
 };
 

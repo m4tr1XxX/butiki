@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <!-- The strictest page there is: it allows no script, picture or connection. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+    <title>Odd page</title>
+    <style>
+      /* Rules that reach as far as they can, to see whether they reach the card. */
+      * { transition: color .3s !important; }
+      div, button, section { all: revert; }
+      body { margin: 40px; background: #fff; font: 16px sans-serif; }
+      .a { color: #999 } .b { color: #aaa } .c { color: #9a9 } .d { color: #a99 } .e { color: #99a } .f { color: #bbb } .g { color: #8a8a99 }
+      .scroller { width: 500px; height: 200px; overflow: auto }
+    </style>
+  </head>
+  <body>
+    <p class="a" id="inline" style="color: #999">Faint, with a colour of its own</p>
+    <p class="a">Faint a</p><p class="b">Faint b</p><p class="c">Faint c</p><p class="d">Faint d</p>
+    <p class="e">Faint e</p><p class="f">Faint f</p><p class="g">Faint g</p>
+    <button id="leaves"></button>
+    <div class="scroller" tabindex="0"><div style="height: 900px"></div><p style="color: #c0a0a0">Deep in a scroller</p></div>
+    <div style="height: 2400px"></div>
+    <img width="80" height="60">
+    <p>The end</p>
+  </body>
+</html>

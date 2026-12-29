@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { group } from '../../src/hunt/scan.ts';
 
-const node = (data: object | null = null) => ({ element: null, html: '<b>', target: [], any: [{ data }], all: [], none: [], failureSummary: 'Fix any of the following:\n  One\n  Two' });
+const node = (data: object | null = null) => ({ element: null, html: '<b>', target: ['#a', ['b', 'c']], any: [{ data }], all: [], none: [], failureSummary: 'Fix any of the following:\n  One\n  Two' });
 const violation = (id: string, impact: string, nodes: object[]) => ({ id, impact, help: '', helpUrl: '', nodes }) as never;
 const grey = { fgColor: '#828282', bgColor: '#f6f6ef', contrastRatio: 3.54, expectedContrastRatio: '4.5:1' };
 
@@ -25,4 +25,5 @@ test('each copy keeps what axe-core measured and said', () => {
   const [bug] = group([violation('color-contrast', 'serious', [node(grey)])]);
   assert.deepEqual(bug.copies[0].measured, grey);
   assert.equal(bug.copies[0].summary, 'One. Two');
+  assert.equal(bug.copies[0].where, '#a b c');
 });

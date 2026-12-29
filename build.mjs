@@ -15,7 +15,7 @@ await build({
   bundle: true,
   format: 'iife',
   target: 'chrome120',
-  loader: { '.webp': 'binary' },
+  loader: { '.webp': 'binary', '.css': 'text' },
   charset: 'utf8',
   logLevel: 'warning',
   // Not minified on purpose: the store's reviewers, and anyone else, can read what runs on their pages.

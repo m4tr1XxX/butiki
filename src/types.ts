@@ -8,8 +8,8 @@ export type Measured = {
   height?: number;
 };
 
-/** One element that has the bug. */
-export type Copy = { el: Element; html: string; measured: Measured; summary: string };
+/** One element that has the bug. `where` is a selector that finds it. */
+export type Copy = { el: Element; html: string; where: string; measured: Measured; summary: string };
 
 /** One cause, with every element it was found on. */
 export type Bug = { rule: string; impact: string; help: string; url: string; copies: Copy[] };
