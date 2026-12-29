@@ -1,9 +1,17 @@
 <!doctype html>
 <html lang="en">
-  <head><meta charset="utf-8"><title>A page with a dialog open</title></head>
-  <body>
-    <main><h1>Behind the dialog</h1></main>
-    <dialog aria-label="A question"><p>Everything outside this dialog can't be clicked.</p><button id="inside">Fine</button><img width="60" height="60"></dialog>
-    <script>document.querySelector('dialog').showModal();</script>
-  </body>
+    <head>
+        <meta charset="utf-8" />
+        <title>A page with a dialog open</title>
+    </head>
+    <body>
+        <main><h1>Behind the dialog</h1></main>
+        <dialog aria-label="A question">
+            <p>Everything outside this dialog can't be clicked.</p>
+            <button id="inside">Fine</button><img width="60" height="60" />
+        </dialog>
+        <script>
+            document.querySelector('dialog').showModal();
+        </script>
+    </body>
 </html>

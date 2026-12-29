@@ -1,177 +1,160 @@
-import styles from './card.css';
+/* COMPONENTS */
+import { Layer } from './layer.ts';
+import { make, makeButton } from './make.ts';
+
+/* UTILS */
 import { corner } from './place.ts';
+import { MESSAGE } from './texts.ts';
 
-export type Message = { title: string; why?: string; before?: string; after?: string; url?: string };
-type Clicks = { eat(): void; copy(): void; again(): void; still(on: boolean): void; close(): void };
+/* TYPES */
+import type { CardState, Clicks, Message } from '../types/index.ts';
 
-/** Builds an element. Text always goes in as text, so nothing written on the page can become code here. */
-function make<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, props: Partial<HTMLElementTagNameMap[Tag]> = {}, ...children: Node[]) {
-  const el = Object.assign(document.createElement(tag), props);
-  el.append(...children);
-  return el;
-}
+const NO_BUTTONS = { count: '', eat: '', can_copy: false, can_check: false, can_hold: false };
+const COPY = 'Copy the list';
+const COPIED_MILLISECONDS = 2000;
+/** The space between a bug and the ring around it. */
+const RING_GAP = 7;
 
-/** Every open dialog that blocks the rest of the page, also those in web components. The newest is not always the last. */
-function modals(root: Document | ShadowRoot = document): Element[] {
-  return [...root.querySelectorAll('*')].flatMap((el) => [...(el.matches('dialog:modal') ? [el] : []), ...(el.shadowRoot ? modals(el.shadowRoot) : [])]);
-}
+/** The card in the corner, with the moths' buttons and the ring around the bug it talks about. */
+export class Card {
+    readonly layer: Layer;
+    readonly canvas = make('canvas', { ariaHidden: 'true' });
+    private readonly frame = make('div', { className: 'ring', hidden: true });
+    private readonly moths = make('div', { className: 'moths' });
+    private readonly count = make('p', { className: 'count' });
+    private readonly title = make('h2');
+    private readonly why = make('p');
+    private readonly code = make('pre');
+    private readonly result = make('p', { className: 'note' });
+    private readonly link = make('a', {
+        textContent: 'Read more',
+        target: '_blank',
+        rel: 'noreferrer',
+        hidden: true,
+    });
+    private readonly buttons = make('div', { className: 'buttons' });
+    private readonly eat: HTMLButtonElement;
+    private readonly copy: HTMLButtonElement;
+    private readonly check: HTMLButtonElement;
+    private readonly hold: HTMLButtonElement;
+    private readonly card: HTMLElement;
 
-/** The layer over the page, with the card in its corner. */
-export function createCard(clicks: Clicks, signal: AbortSignal) {
-  const button = (textContent: string, className: string, onclick: (event: MouseEvent) => void) => make('button', { type: 'button', textContent, className, onclick });
-
-  const canvas = make('canvas', { ariaHidden: 'true' });
-  const ring = make('div', { className: 'ring', hidden: true });
-  const moths = make('div', { className: 'moths' });
-
-  const count = make('p', { className: 'count' });
-  const title = make('h2');
-  const why = make('p');
-  const code = make('pre');
-  const note = make('p', { className: 'note' });
-  const link = make('a', { textContent: 'Read more', target: '_blank', rel: 'noreferrer', hidden: true });
-  const eat = button('', 'main', () => clicks.eat());
-  const copy = button('Copy the list', '', () => clicks.copy());
-  const again = button('Check again', '', () => clicks.again());
-  const still = button('Hold still', '', () => {
-    const on = still.ariaPressed !== 'true';
-    still.ariaPressed = `${on}`;
-    clicks.still(on);
-  });
-  still.ariaPressed = 'false';
-  const close = button('×', 'close', () => clicks.close());
-  close.ariaLabel = 'Close';
-  copy.ariaLive = 'polite';
-  const card = make('section', { className: 'card', ariaLabel: 'Butiki', tabIndex: -1 },
-    make('div', { role: 'status' }, count, title, why, code, note),
-    link,
-    make('div', { className: 'buttons' }, eat, copy, again, still),
-    close,
-  );
-
-  const host = document.createElement('butiki-app');
-  const root = host.attachShadow({ mode: 'open' });
-  const sheet = new CSSStyleSheet(); // a page's rules about styles can't block this kind
-  sheet.replaceSync(styles);
-  root.adoptedStyleSheets = [sheet];
-  root.append(ring, canvas, moths, card);
-  host.popover = 'manual';
-  // What happens in here is not the page's business: its shortcuts, focus traps and "click outside to close" should not react.
-  // Many of them listen on the document before anything else, so the events are stopped earlier still, and a click is passed on by hand.
-  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'keydown', 'keyup', 'focusin', 'focusout']) {
-    addEventListener(type, (event) => {
-      const path = event.composedPath();
-      const comes = type === 'focusout' && (event as FocusEvent).relatedTarget === host; // the focus leaves the page for the card
-      if (!comes && !path.includes(host)) return;
-      event.stopImmediatePropagation();
-      if (type === 'click') path.find((el) => el instanceof HTMLButtonElement)?.onclick?.(event as PointerEvent);
-    }, { capture: true, passive: true, signal });
-  }
-
-  let outside = false;
-  let tried: Element[] = [];
-  let focused: HTMLElement | null = null;
-
-  /** Whether a click on the card gets to it. Beside an open dialog nothing can be clicked. */
-  function reachable() {
-    const { left, top, width, height } = card.getBoundingClientRect();
-    return host.isConnected && (host.getRootNode() as Document | ShadowRoot).elementFromPoint(left + width / 2, top + height / 2) === host;
-  }
-
-  /** Puts the layer over everything. While a dialog is open only what is inside it can be used, so the layer goes inside. */
-  function stay() {
-    if (signal.aborted || (!outside && reachable())) return;
-    const homes = [...(outside ? [] : modals().reverse()), document.documentElement];
-    if (host.isConnected && homes.length === tried.length && homes.every((home, at) => home === tried[at])) return;
-    tried = homes;
-    focused = (root.activeElement as HTMLElement | null) ?? focused;
-    for (const home of homes) {
-      home.append(host);
-      host.showPopover();
-      if (reachable()) break;
+    constructor(clicks: Clicks, signal: AbortSignal) {
+        this.eat = makeButton('', 'main', clicks.onEat);
+        this.copy = makeButton(COPY, '', clicks.onCopy);
+        this.copy.ariaLive = 'polite';
+        this.check = makeButton('Check again', '', clicks.onCheck);
+        this.hold = makeButton('Hold still', '', () => {
+            const is_on = this.hold.ariaPressed !== 'true';
+            this.hold.ariaPressed = `${is_on}`;
+            clicks.onHold(is_on);
+        });
+        this.hold.ariaPressed = 'false';
+        this.card = this.build(clicks.onClose);
+        this.layer = new Layer(this.card, [this.frame, this.canvas, this.moths], signal);
     }
-    // Moving it took the focus away.
-    if (document.activeElement === document.body) focused?.focus({ preventScroll: true });
-    if (root.activeElement) focused = null;
-  }
 
-  /** Focuses the first thing there is to do, or the card itself while there is nothing. */
-  function focus() {
-    (card.querySelector<HTMLElement>('.buttons button:not([hidden])') ?? card).focus({ preventScroll: true });
-  }
+    /** Focuses the first thing there is to do, or the card itself while there is nothing. */
+    focus() {
+        const button = this.card.querySelector<HTMLElement>('.buttons button:not([hidden])');
+        (button ?? this.card).focus({ preventScroll: true });
+    }
 
-  return {
-    host,
-    root,
-    canvas,
-    stay,
-    focus,
+    /** Shows a new message, without the result of the last one. */
+    tell({ title, why, before, after, url }: Message) {
+        this.title.textContent = title;
+        this.why.textContent = why ?? '';
+        this.code.replaceChildren(
+            ...(before ? [make('del', { textContent: before })] : []),
+            ...(after ? [make('ins', { textContent: after })] : []),
+        );
+        this.result.textContent = '';
+        this.link.hidden = !url;
+        this.link.href = url ?? '';
+    }
 
-    /** Steps out of an open dialog while axe-core runs. It takes what lies under this layer for hidden, unless the layer is outside <body>. */
-    async stepOut<Result>(run: () => Promise<Result>) {
-      outside = true;
-      stay();
-      try {
-        return await run();
-      } finally {
-        outside = false;
-        stay();
-      }
-    },
+    /** Says that the page is being checked. */
+    showLooking() {
+        this.tell(MESSAGE.LOOKING);
+        this.update(NO_BUTTONS);
+        // Not on the whole card: a screen reader could then keep the message to itself.
+        this.buttons.ariaBusy = 'true';
+    }
 
-    tell(message: Message) {
-      title.textContent = message.title;
-      why.textContent = message.why ?? '';
-      code.replaceChildren(
-        ...(message.before ? [make('del', { textContent: message.before })] : []),
-        ...(message.after ? [make('ins', { textContent: message.after })] : []),
-      );
-      note.textContent = '';
-      link.hidden = !message.url;
-      link.href = message.url ?? '';
-    },
+    /** Says that the page could not be checked, and lets people try again. */
+    showTripped() {
+        this.tell(MESSAGE.TRIPPED);
+        this.update({ ...NO_BUTTONS, can_check: true });
+    }
 
+    /** Adds what came of it to the message. */
     note(text: string) {
-      note.textContent = text;
-    },
+        this.result.textContent = text;
+    }
 
-    /** Which buttons there are, and the line above the title. */
-    update(state: { count: string; eat: string; copy: boolean; again: boolean; still: boolean }) {
-      const at = root.activeElement as HTMLElement | null;
-      count.textContent = state.count;
-      eat.textContent = state.eat;
-      eat.hidden = !state.eat;
-      copy.hidden = !state.copy;
-      again.hidden = !state.again;
-      still.hidden = !state.still;
-      if (at?.hidden) focus(); // keyboard users stay in the card when the button under them goes away
-    },
+    /** Shows the count and the buttons there are now. */
+    update({ count, eat, can_copy, can_check, can_hold }: CardState) {
+        const { active } = this.layer;
+        this.buttons.ariaBusy = 'false';
+        this.count.textContent = count;
+        this.eat.textContent = eat;
+        this.eat.hidden = !eat;
+        this.copy.hidden = !can_copy;
+        this.check.hidden = !can_check;
+        this.hold.hidden = !can_hold;
+        // Keyboard users stay in the card when the button under them goes away.
+        if (active?.hidden) {
+            this.focus();
+        }
+    }
 
-    copied() {
-      copy.textContent = 'Copied';
-      setTimeout(() => { copy.textContent = 'Copy the list'; }, 2000);
-    },
+    /** Says for a moment that the list was copied. */
+    showCopied() {
+        this.copy.textContent = 'Copied';
+        setTimeout(() => {
+            this.copy.textContent = COPY;
+        }, COPIED_MILLISECONDS);
+    }
 
-    addMoth(name: string, onclick: () => void) {
-      const moth = button('', 'moth', onclick);
-      moth.ariaLabel = name;
-      moths.append(moth);
-      return moth;
-    },
+    /** A button that lies on a moth. */
+    addMoth(name: string, onClick: () => void) {
+        const moth = makeButton('', 'moth', onClick);
+        moth.ariaLabel = name;
+        this.moths.append(moth);
+        return moth;
+    }
 
+    /** Puts the ring around a bug, or takes it away. */
     ring(box: DOMRect | null) {
-      ring.hidden = !box;
-      if (!box) return;
-      ring.style.transform = `translate(${box.left - 7}px, ${box.top - 7}px)`;
-      ring.style.width = `${box.width + 14}px`;
-      ring.style.height = `${box.height + 14}px`;
-    },
+        this.frame.hidden = !box;
+        if (!box) {
+            return;
+        }
+        const { style } = this.frame;
+        style.transform = `translate(${box.left - RING_GAP}px, ${box.top - RING_GAP}px)`;
+        style.width = `${box.width + RING_GAP * 2}px`;
+        style.height = `${box.height + RING_GAP * 2}px`;
+    }
 
     /** Moves the card to a corner where it does not lie on what it talks about. */
-    aside(box: DOMRect | null) {
-      const { left, top } = box ? corner(box, card.getBoundingClientRect()) : { left: false, top: false };
-      card.classList.toggle('left', left);
-      card.classList.toggle('top', top);
-    },
-  };
+    stepAside(box: DOMRect | null) {
+        const place = box && corner(box, this.card.getBoundingClientRect());
+        this.card.classList.toggle('left', place?.is_left ?? false);
+        this.card.classList.toggle('top', place?.is_top ?? false);
+    }
+
+    private build(onClose: () => void) {
+        const { count, title, why, code, result } = this;
+        const close = makeButton('×', 'close', onClose);
+        close.ariaLabel = 'Close';
+        this.buttons.append(this.eat, this.copy, this.check, this.hold);
+        return make(
+            'section',
+            { className: 'card', ariaLabel: 'Butiki', tabIndex: -1 },
+            make('div', { role: 'status' }, count, title, why, code, result),
+            this.link,
+            this.buttons,
+            close,
+        );
+    }
 }

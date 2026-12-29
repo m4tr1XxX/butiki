@@ -1,186 +1,197 @@
-import { angle, clamp, distance, lerp, random, toward, wrap } from '../maths.ts';
-import type { Box, Placed, Point } from '../types.ts';
-import { GAP, NECK, TAIL, type Body } from './body.ts';
+/* UTILS */
+import { angleBetween, clamp, distance, random, RIGHT_ANGLE, wrap } from '../maths.ts';
+import {
+    BITE,
+    BURST,
+    CURSOR_SECONDS,
+    EDGE,
+    GRAB,
+    MOTION,
+    NEAR,
+    REACH,
+    SPEED,
+    SPINE,
+} from './constants.ts';
+import { Bite } from './bite.ts';
+import { awayFrom, beside, edgeX, isTouching, nearest, onEdge, upright } from './goals.ts';
+import { ease, keepNear, lickSometimes, lieStraight } from './moves.ts';
 
-/** From the neck to the mouth. */
-const REACH = NECK * GAP;
-const LUNGE = 0.11;
-const HOLD = 0.85;
+/* TYPES */
+import type { Box, Goal, Placed, Point, Way } from '../types/index.ts';
+import type { Body } from './body.ts';
 
-/** Somewhere it wants to be: how near is near enough, and how far it lets it go before it follows. */
-type Goal = Point & { keep: number; slack: number; face?: number };
+/** What the butiki wants, and how it moves to get it. */
+export class Mind {
+    private readonly bite: Bite;
+    private is_going = false;
+    private burst = 0;
+    private rest = 0;
+    /** It has come to the edge of the window. */
+    private is_climbing = false;
+    private prey: Point | null = null;
+    private cursor = { x: 0, y: 0, at: -Infinity };
+    /** Away from the hand that grabbed it. */
+    private run = { x: 0, y: 0, left: 0 };
+    private readonly body: Body;
+    private readonly onSwallow: () => void;
 
-/** What the butiki wants, and how it moves to get it. `swallowed` is called when a moth has gone down. */
-export function createMind(body: Body, swallowed: () => void) {
-  let mode: 'free' | 'aim' | 'lunge' | 'hold' = 'free';
-  let left = 0; // seconds left of aiming, lunging or holding
-  let going = false;
-  let burst = 0; // a gecko runs in short bursts
-  let rest = 0;
-  let climbs = false; // it has come to the edge of the window
-  let prey: Point | null = null;
-  let from: Placed = { x: 0, y: 0, a: 0 }; // where the lunge began
-  let bitten = 0; // which way the head pointed when it bit
-  let cursor = { x: 0, y: 0, at: -Infinity };
-  let run = { x: 0, y: 0, left: 0 }; // away from the hand that grabbed it
-
-  function goal(time: number, view: Box, moths: Point[]): Goal {
-    const { scale } = body;
-    if (prey) return { ...prey, keep: (REACH + 24) * scale, slack: 4 };
-    if (run.left > 0) return { ...run, keep: 10, slack: 4 };
-    if (time - cursor.at < 5) return { ...cursor, keep: 100 * scale, slack: 60 * scale };
-    const [near] = moths.filter(({ y }) => y > view.y && y < view.y + view.h).sort((a, b) => distance(a, body) - distance(b, body));
-    if (near) return { x: near.x, y: near.y, keep: 125 * scale, slack: 60 * scale };
-    return resting(view);
-  }
-
-  /** Someone may be reading, so with nothing to do it rests at the nearest side of the window, lying along the edge. */
-  function resting(view: Box): Goal {
-    const { scale } = body;
-    const x = body.x < view.x + view.w / 2 ? view.x + 44 * scale : view.x + view.w - 44 * scale;
-    // It comes to the edge lower down and climbs from there, so its body is behind it and not across the page.
-    const off = Math.abs(body.x - x);
-    if (off < 15 * scale) climbs = true;
-    if (off > 60 * scale) climbs = false;
-    const y = view.y + view.h * 0.2 + (climbs ? 0 : 230 * scale);
-    return { x, y, keep: 12 * scale, slack: 20 * scale, face: Math.sin(body.a) > 0 ? Math.PI / 2 : -Math.PI / 2 };
-  }
-
-  /** Bites, and holds on: a house gecko has no long tongue to shoot. */
-  function bite(seconds: number) {
-    left -= seconds;
-    if (mode === 'aim' && left <= 0) {
-      mode = 'lunge';
-      left = LUNGE;
-      from = { x: body.x, y: body.y, a: body.a };
+    /** `onSwallow` is called when a moth has gone down. */
+    constructor(body: Body, onSwallow: () => void) {
+        this.body = body;
+        this.bite = new Bite(body);
+        this.onSwallow = onSwallow;
     }
-    if (mode === 'lunge') {
-      const way = 1 - Math.max(0, left) / LUNGE;
-      const to = angle(from, prey!);
-      const mouth = toward(to, (REACH + 1) * body.scale);
-      body.x = lerp(from.x, prey!.x - mouth.x, way);
-      body.y = lerp(from.y, prey!.y - mouth.y, way);
-      body.a = from.a + wrap(to - from.a) * way;
-      body.look = 0;
-      if (left <= 0) {
-        mode = 'hold';
-        left = HOLD;
-        bitten = body.a;
-      }
-    }
-    if (mode === 'hold') {
-      body.shake = left > 0.4 ? Math.sin((HOLD - left) * 34) * 0.26 : 0; // two hard shakes, then it goes down
-      if (left <= 0) {
-        leave();
-        body.lump = 1;
-        body.lips = 1;
-        rest = 1.1;
-        swallowed();
-      }
-    }
-  }
 
-  function leave() {
-    mode = 'free';
-    prey = null;
-    body.shake = 0;
-  }
-
-  /** The page was scrolled away from under it: it waits just outside the window, and runs back in. */
-  function keepNear(view: Box) {
-    const out = 170 * body.scale;
-    const { x, y } = body.nodes[12];
-    const by = { x: clamp(x, view.x - out, view.x + view.w + out) - x, y: clamp(y, view.y - out, view.y + view.h + out) - y };
-    if (by.x || by.y) body.shift(by);
-  }
-
-  return {
+    /** Decides where to go next, and sets the body's speed, direction and look. */
     think(seconds: number, time: number, view: Box, moths: Point[]) {
-      if (mode === 'free') keepNear(view);
-      else bite(seconds);
-      run.left -= seconds;
+        const { body } = this;
+        if (!this.bite.is_on) {
+            keepNear(this.body, view);
+        } else if (this.bite.step(seconds, this.prey!)) {
+            this.swallow();
+        }
+        this.run.left -= seconds;
 
-      const to = goal(time, view, moths);
-      const far = distance(to, body);
-      const turn = wrap(angle(body, to) - body.a);
-      const { scale } = body;
-      let speed = 0;
-      let watch = turn;
-      if (mode === 'free') {
-        if (rest > 0) rest -= seconds;
-        else if (prey && far < (REACH - 6) * scale) speed = -170 * scale; // it stands on it, so first it backs off
-        else if (far > to.keep + (going ? 0 : to.slack)) {
-          going = true;
-          if (prey && far < to.keep + 95 * scale) speed = 105 * scale; // the last stretch is slow
-          else {
-            speed = 430 * scale;
-            burst -= seconds;
-            if (burst < 0) {
-              burst = random(0.35, 0.8);
-              rest = prey ? random(0.07, 0.16) : random(0.08, 0.3);
+        const goal = this.choose(time, view, moths);
+        const turn = wrap(angleBetween(body, goal) - body.angle);
+        const way = { goal, far: distance(goal, body), turn };
+        let speed = 0;
+        let watch = turn;
+        if (!this.bite.is_on) {
+            speed = this.pace(seconds, way);
+            watch = this.turn(seconds, way, speed);
+            speed *= speed > 0 ? clamp(Math.cos(turn), MOTION.SLOWEST, 1) : 1;
+            if (!this.prey && !this.is_going && this.run.left <= 0) {
+                lickSometimes(body, seconds);
             }
-          }
-        } else {
-          going = false;
-          if (prey && Math.abs(turn) < 0.3) {
-            mode = 'aim';
-            left = 0.42;
-          }
         }
-        if (to.face !== undefined && !going) {
-          // At rest: straight up or down.
-          const straight = wrap(to.face - body.a);
-          if (Math.abs(straight) > 0.05) body.a += clamp(straight, -1, 1) * seconds * 4.5;
-          watch = 0;
-        } else if (speed > 0 || (prey && speed === 0) || Math.abs(turn) > 0.6) body.a += clamp(turn, -1, 1) * seconds * (speed > 0 ? 7.5 : 4.5);
-        if (speed > 0) speed *= clamp(Math.cos(turn), 0.12, 1);
-        // A gecko has no eyelids to blink with, so now and then it licks its eye.
-        const idle = !prey && !going && run.left <= 0 && body.lick <= 0 && body.lips <= 0;
-        if (idle && Math.random() < seconds / 5) {
-          body.lick = 1;
-          body.side = Math.random() < 0.5 ? -1 : 1;
-        }
-      }
-      body.quiver = mode === 'aim';
-      body.look = lerp(body.look, clamp(watch, -0.6, 0.6), Math.min(1, seconds * 7));
-      body.speed = lerp(body.speed, speed, Math.min(1, seconds * (speed ? 14 : 20)));
-    },
+        body.is_quivering = this.bite.is_aiming;
+        ease(body, seconds, speed, watch);
+    }
 
+    /** Sends it after a moth. */
     hunt(moth: Point) {
-      prey = moth;
-      rest = body.lick = body.lips = 0;
-    },
+        this.prey = moth;
+        this.rest = this.body.lick = this.body.lips = 0;
+    }
 
-    leave,
+    /** Lets go of the moth it was after. */
+    leave() {
+        this.bite.stop();
+        this.prey = null;
+    }
 
-    /** Where the moth in its mouth is, how far it was turned, and how much of it is left. */
+    /** Where the moth in its mouth is, or null when there is none. */
     grip() {
-      if (mode !== 'hold') return null;
-      const { x, y } = body.on(clamp((0.4 - left) * 5, 0, 2), 0);
-      return { x, y, turn: body.nodes[0].a - bitten, size: clamp(left / 0.4, 0.2, 1) };
-    },
+        return this.bite.grip();
+    }
 
-    notice(at: Point, time: number) {
-      cursor = { ...at, at: time };
-    },
+    /** Someone moved the cursor. */
+    notice({ x, y }: Point, time: number) {
+        this.cursor = { x, y, at: time };
+    }
 
-    /** Grabbed: it drops its tail and runs. Returns the tail, or null when the hand missed or there is no tail to drop. */
+    /** Grabbed: it drops its tail and runs. Returns the tail, or null when nothing came off. */
     grab(at: Point, view: Box): Placed[] | null {
-      const touched = body.nodes.some((node, i) => distance(node, at) < (i > TAIL ? 14 : 24) * body.scale);
-      if (!touched || body.tail < 1) return null;
-      const away = toward(angle(at, body) + random(-0.6, 0.6), 330 * body.scale);
-      run = { x: clamp(body.x + away.x, view.x + 60, view.x + view.w - 60), y: clamp(body.y + away.y, view.y + 80, view.y + view.h - 80), left: 1.1 };
-      rest = 0;
-      cursor.at = -Infinity;
-      body.tail = 0;
-      return body.nodes.slice(TAIL).map((node) => ({ ...node }));
-    },
+        const { body } = this;
+        if (!isTouching(at, body) || body.tail < 1) {
+            return null;
+        }
+        this.run = { ...awayFrom(at, body, view), left: GRAB.SECONDS };
+        this.rest = 0;
+        this.cursor.at = -Infinity;
+        body.tail = 0;
+        return body.nodes.slice(SPINE.TAIL).map((node) => ({ ...node }));
+    }
 
     /** Straight to its resting place, for people who asked for less motion. */
     sit(view: Box) {
-      body.x = view.x + view.w - 44 * body.scale; // the right side: most pages have their menu on the left
-      const { x, y } = resting(view);
-      body.place({ x, y, a: -Math.PI / 2 });
-    },
-  };
+        // The right side: most pages have their menu on the left.
+        this.body.x = view.x + view.width - EDGE.SIDE * this.body.scale;
+        const { x, y } = this.restingPlace(view);
+        this.body.place({ x, y, angle: -RIGHT_ANGLE });
+    }
+
+    private choose(time: number, view: Box, moths: Point[]): Goal {
+        const { scale } = this.body;
+        if (this.prey) {
+            const { x, y } = this.prey;
+            return { x, y, keep: (REACH + BITE.KEEP) * scale, slack: NEAR.PREY.slack };
+        }
+        if (this.run.left > 0) {
+            return beside(this.run, NEAR.RUN, 1);
+        }
+        if (time - this.cursor.at < CURSOR_SECONDS) {
+            return beside(this.cursor, NEAR.CURSOR, scale);
+        }
+        const moth = nearest(moths, this.body, view);
+        return moth ? beside(moth, NEAR.MOTH, scale) : this.restingPlace(view);
+    }
+
+    /** Someone may be reading, so with nothing to do it rests at the nearest side of the window. */
+    private restingPlace(view: Box): Goal {
+        const { x, angle, scale } = this.body;
+        const side = edgeX(x, view, scale);
+        const off = Math.abs(x - side);
+        if (off < EDGE.CLIMB_WITHIN * scale) {
+            this.is_climbing = true;
+        }
+        if (off > EDGE.CLIMB_UNTIL * scale) {
+            this.is_climbing = false;
+        }
+        return { ...onEdge(side, view, scale, this.is_climbing), face: upright(angle) };
+    }
+
+    /** How fast to go now. */
+    private pace(seconds: number, { goal, far, turn }: Way) {
+        const { scale } = this.body;
+        if (this.rest > 0) {
+            this.rest -= seconds;
+            return 0;
+        }
+        if (this.prey && far < (REACH - BITE.TOO_NEAR) * scale) {
+            return -SPEED.BACK * scale;
+        }
+        if (far > goal.keep + (this.is_going ? 0 : goal.slack)) {
+            this.is_going = true;
+            const is_stalking = this.prey && far < goal.keep + BITE.STALK * scale;
+            return is_stalking ? SPEED.STALK * scale : this.dash(seconds);
+        }
+        this.is_going = false;
+        if (this.prey && Math.abs(turn) < BITE.AIM_ANGLE) {
+            this.bite.aim();
+        }
+        return 0;
+    }
+
+    private dash(seconds: number) {
+        this.burst -= seconds;
+        if (this.burst < 0) {
+            this.burst = random(BURST.RUN);
+            this.rest = random(this.prey ? BURST.REST_HUNTING : BURST.REST);
+        }
+        return SPEED.RUN * this.body.scale;
+    }
+
+    /** Turns the body, and returns how far the head should turn. */
+    private turn(seconds: number, { goal, turn }: Way, speed: number) {
+        const { body } = this;
+        if (goal.face !== undefined && !this.is_going) {
+            lieStraight(body, goal.face, seconds);
+            return 0;
+        }
+        if (speed > 0 || (this.prey && speed === 0) || Math.abs(turn) > MOTION.TURN_AT) {
+            const quickness = speed > 0 ? SPEED.TURN_RUNNING : SPEED.TURN;
+            body.angle += clamp(turn, -1, 1) * seconds * quickness;
+        }
+        return turn;
+    }
+
+    private swallow() {
+        this.leave();
+        this.body.lump = 1;
+        this.body.lips = 1;
+        this.rest = BITE.REST_SECONDS;
+        this.onSwallow();
+    }
 }

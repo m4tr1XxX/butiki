@@ -1,61 +1,111 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Butiki, a house lizard that eats accessibility bugs</title>
-    <meta name="description" content="A free Chrome extension that hunts the accessibility bugs on the page you are looking at. Try it on this made-up lamp shop.">
-    <link rel="icon" href="icon.png">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Dela+Gothic+One&display=swap">
-    <link rel="stylesheet" href="shop.css">
-  </head>
-  <body>
-    <header class="about">
-      <p><b>Butiki</b> is a Chrome extension that hunts the accessibility bugs on any page. This lamp shop is made up, and it has five.</p>
-      <button id="start" type="button">Start again</button>
-      <a href="https://github.com/m4tr1XxX/butiki">See the code</a>
-    </header>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Butiki, a house lizard that eats accessibility bugs</title>
+        <meta
+            name="description"
+            content="A free Chrome extension that hunts the accessibility bugs on the page you are looking at. Try it on this made-up lamp shop."
+        />
+        <link rel="icon" href="icon.png" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Dela+Gothic+One&display=swap"
+        />
+        <link rel="stylesheet" href="shop.css" />
+    </head>
+    <body>
+        <a class="skip" href="#shop">Skip to the shop</a>
+        <header class="about">
+            <p>
+                <b>Butiki</b> is a Chrome extension that hunts the accessibility bugs on any page.
+                This lamp shop is made up, and it has five.
+            </p>
+            <button id="start" type="button">Start again</button>
+            <a href="https://github.com/m4tr1XxX/butiki">See the code</a>
+        </header>
 
-    <!-- The shop. Its five bugs are there on purpose. -->
-    <main>
-      <section class="wall">
-        <nav aria-label="Shop">
-          <a href="#lamps">Lamps</a>
-          <a href="#lamps">Repairs</a>
-          <a href="#lamps">Visit</a>
-          <!-- Bug 1: a button with no name -->
-          <button class="bag" type="button">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M4 8h16l-1.200 13H5.200Z M8 8a4 4 0 0 1 8 0" /></svg>
-          </button>
-        </nav>
-        <ul class="lamps" id="lamps">
-          <li>
-            <img src="capiz.webp" alt="Capiz, a dome lamp of shell discs" width="560" height="426">
-            <div class="tag"><b>Capiz</b><span>₱1,850</span><button class="add" type="button" aria-label="Add Capiz to the bag">+</button></div>
-          </li>
-          <li>
-            <img src="buri.svg" alt="Buri, a woven palm bell lamp" width="200" height="186">
-            <div class="tag"><b>Buri</b><span>₱1,640</span><button class="add" type="button" aria-label="Add Buri to the bag">+</button></div>
-          </li>
-          <li>
-            <!-- Bug 2: a picture with no description -->
-            <img src="kusina-final-2.svg" width="200" height="150">
-            <!-- Bug 3: two buttons too small to tap, side by side -->
-            <div class="tag"><b>Kusina</b><span>₱1,200</span><div class="tiny"><button type="button" aria-label="One Kusina less">−</button><button type="button" aria-label="One Kusina more">+</button></div></div>
-          </li>
-        </ul>
-        <h1>Ilaw</h1>
-        <p class="line">Lamps for small rooms and late nights.</p>
-      </section>
-      <section class="news">
-        <p>The big capiz lamp comes back soon.</p>
-        <!-- Bug 4: a field with no label -->
-        <form><input type="email" autocomplete="off"><button type="button">Tell me when</button></form>
-        <!-- Bug 5: text too faint to read -->
-        <p class="faint">Free delivery inside Metro Manila.</p>
-      </section>
-    </main>
-    <script src="main.js"></script>
-  </body>
+        <!-- The shop. Its five bugs are there on purpose. -->
+        <main id="shop" tabindex="-1">
+            <section class="wall">
+                <nav aria-label="Shop">
+                    <a href="#lamps">Lamps</a>
+                    <a href="#lamps">Repairs</a>
+                    <a href="#lamps">Visit</a>
+                    <!-- Bug 1: a button with no name -->
+                    <button class="bag" type="button">
+                        <svg
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.4"
+                            aria-hidden="true"
+                        >
+                            <path d="M4 8h16l-1.200 13H5.200Z M8 8a4 4 0 0 1 8 0" />
+                        </svg>
+                    </button>
+                </nav>
+                <ul class="lamps" id="lamps">
+                    <li>
+                        <img
+                            src="capiz.webp"
+                            alt="Capiz, a dome lamp of shell discs"
+                            width="560"
+                            height="426"
+                        />
+                        <div class="tag">
+                            <b>Capiz</b><span>₱1,850</span
+                            ><button class="add" type="button" aria-label="Add Capiz to the bag">
+                                +
+                            </button>
+                        </div>
+                    </li>
+                    <li>
+                        <img
+                            src="buri.svg"
+                            alt="Buri, a woven palm bell lamp"
+                            width="200"
+                            height="186"
+                        />
+                        <div class="tag">
+                            <b>Buri</b><span>₱1,640</span
+                            ><button class="add" type="button" aria-label="Add Buri to the bag">
+                                +
+                            </button>
+                        </div>
+                    </li>
+                    <li>
+                        <!-- Bug 2: a picture with no description -->
+                        <img src="kusina-final-2.svg" width="200" height="150" />
+                        <!-- Bug 3: two buttons too small to tap, side by side -->
+                        <div class="tag">
+                            <b>Kusina</b><span>₱1,200</span>
+                            <div class="tiny">
+                                <button type="button" aria-label="One Kusina less">−</button
+                                ><button type="button" aria-label="One Kusina more">+</button>
+                            </div>
+                        </div>
+                    </li>
+                </ul>
+                <h1>Ilaw</h1>
+                <p class="line">Lamps for small rooms and late nights.</p>
+            </section>
+            <section class="news">
+                <p>The big capiz lamp comes back soon.</p>
+                <!-- Bug 4: a field with no label -->
+                <form>
+                    <input type="email" autocomplete="off" /><button type="button">
+                        Tell me when
+                    </button>
+                </form>
+                <!-- Bug 5: text too faint to read -->
+                <p class="faint">Free delivery inside Metro Manila.</p>
+            </section>
+        </main>
+        <script src="main.js"></script>
+    </body>
 </html>

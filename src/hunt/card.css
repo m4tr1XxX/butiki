@@ -1,91 +1,222 @@
 /* The page's own rules can't reach in here, but they can reach the host element, so its rules are !important. */
 :host {
-  all: initial !important;
-  display: block !important;
-  position: fixed !important;
-  inset: 0 !important;
-  width: auto !important;
-  height: auto !important;
-  z-index: 2147483647 !important;
-  overflow: visible !important;
-  background: none !important;
-  border: 0 !important;
-  pointer-events: none !important;
+    all: initial !important;
+    display: block !important;
+    position: fixed !important;
+    inset: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    z-index: 2147483647 !important;
+    overflow: visible !important;
+    background: none !important;
+    border: 0 !important;
+    pointer-events: none !important;
 }
 
-* { box-sizing: border-box; }
-[hidden], :is(p, pre):empty { display: none !important; }
+* {
+    box-sizing: border-box;
+}
+[hidden],
+:is(p, pre):empty {
+    display: none !important;
+}
 
-canvas, .moths { position: absolute; inset: 0; width: 100%; height: 100%; }
-.moths { overflow: clip; }
+canvas,
+.moths {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.moths {
+    overflow: clip;
+}
 .moth {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 48px;
-  height: 48px;
-  margin: -24px 0 0 -24px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  cursor: pointer;
-  pointer-events: auto;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 48px;
+    height: 48px;
+    margin: -24px 0 0 -24px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+    pointer-events: auto;
 }
-.ring { position: absolute; left: 0; top: 0; border-radius: 6px; outline: 3px dashed #d92a4b; box-shadow: 0 0 0 4px #fff9; }
+.ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 6px;
+    outline: 3px dashed #d92a4b;
+    box-shadow: 0 0 0 4px #fff9;
+}
 
 .card {
-  position: absolute;
-  right: 24px;
-  bottom: 24px;
-  width: min(440px, calc(100vw - 48px));
-  max-height: calc(100vh - 48px);
-  overflow: auto;
-  padding: 18px 20px 20px;
-  border-radius: 8px;
-  background: #06281e;
-  box-shadow: 0 6px 30px #0006;
-  color: #fff6df;
-  font: 400 16px/1.45 system-ui, sans-serif;
-  pointer-events: auto;
+    position: absolute;
+    right: 24px;
+    bottom: 24px;
+    width: min(440px, calc(100vw - 48px));
+    max-height: calc(100vh - 48px);
+    overflow: auto;
+    padding: 18px 20px 20px;
+    border-radius: 8px;
+    background: #06281e;
+    box-shadow: 0 6px 30px #0006;
+    color: #fff6df;
+    font:
+        400 16px/1.45 system-ui,
+        sans-serif;
+    pointer-events: auto;
 }
-.card:focus { outline: none; } /* it gets the focus only so that Tab goes on from here */
-.card.left { right: auto; left: 24px; }
-.card.top { bottom: auto; top: 24px; }
+.card.left {
+    right: auto;
+    left: 24px;
+}
+.card.top {
+    bottom: auto;
+    top: 24px;
+}
 
-h2 { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 800; }
-p { margin: 6px 0 0; }
-.count, .note { text-wrap: balance; } /* no single word left on a line of its own */
-.count { margin: 0 44px 8px 0; color: #a8efcf; font-size: 14px; }
-.note { color: #ffb524; font-weight: 700; }
-a { display: inline-block; margin-top: 8px; color: inherit; }
-pre { margin: 12px 0 0; font: 13px/1.55 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-del, ins { display: block; text-decoration: none; }
-del { color: #ff9fb0; }
-ins { color: #a8efcf; }
-del::before { content: 'Now: '; }
-ins::before { content: 'Fix: '; }
+h2 {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.2;
+    font-weight: 800;
+}
+p {
+    margin: 6px 0 0;
+}
+/* No single word is left on a line of its own. */
+.count,
+.note {
+    text-wrap: balance;
+}
+.count {
+    margin: 0 44px 8px 0;
+    color: #a8efcf;
+    font-size: 14px;
+}
+.note {
+    color: #ffb524;
+    font-weight: 700;
+}
+a {
+    display: inline-block;
+    margin-top: 8px;
+    color: inherit;
+}
+pre {
+    margin: 12px 0 0;
+    font:
+        13px/1.55 ui-monospace,
+        Menlo,
+        Consolas,
+        monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+del,
+ins {
+    display: block;
+    text-decoration: none;
+}
+del {
+    color: #ff9fb0;
+}
+ins {
+    color: #a8efcf;
+}
+del::before {
+    content: 'Now: ';
+}
+ins::before {
+    content: 'Fix: ';
+}
 
-.buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
-.card button { min-height: 44px; padding: 0 8px; border: 0; border-radius: 4px; background: #1b4a3b; color: inherit; font: inherit; cursor: pointer; }
-.buttons button { flex: 1 1 0; } /* they share a row evenly */
-.buttons .main:has(~ button:not([hidden]) ~ button:not([hidden])) { flex-basis: 100%; } /* with three or more, the main one gets a row to itself */
-.buttons button.main { background: #ffb524; color: #06281e; font-weight: 700; }
-.buttons button[aria-pressed='true'] { background: #a8efcf; color: #06281e; }
-.card button.close { position: absolute; right: 8px; top: 8px; width: 44px; padding: 0; background: none; font-size: 24px; line-height: 1; }
-:is(button, a):focus-visible { outline: 3px solid #fff6df; outline-offset: 2px; box-shadow: 0 0 0 5px #06281e; }
+.buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+}
+.card button {
+    min-height: 44px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 4px;
+    background: #1b4a3b;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+/* They share a row evenly. With three or more, the main one gets a row to itself. */
+.buttons button {
+    flex: 1 1 0;
+}
+.buttons .main:has(~ button:not([hidden]) ~ button:not([hidden])) {
+    flex-basis: 100%;
+}
+.buttons button.main {
+    background: #ffb524;
+    color: #06281e;
+    font-weight: 700;
+}
+.buttons button[aria-pressed='true'] {
+    background: #a8efcf;
+    color: #06281e;
+}
+.card button.close {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    width: 44px;
+    padding: 0;
+    background: none;
+    font-size: 24px;
+    line-height: 1;
+}
+:is(.card, button, a):focus-visible {
+    outline: 3px solid #fff6df;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px #06281e;
+}
 
 @media (max-width: 480px) {
-  .card { padding: 12px 14px 14px; font-size: 14px; }
-  .count { margin-bottom: 4px; font-size: 13px; }
-  h2 { font-size: 18px; }
-  p { margin-top: 4px; }
-  pre { margin-top: 8px; font-size: 12px; }
-  a { margin-top: 4px; }
-  .buttons { gap: 8px; margin-top: 10px; }
-  .card button { padding: 0 4px; }
+    .card {
+        padding: 12px 14px 14px;
+        font-size: 14px;
+    }
+    .count {
+        margin-bottom: 4px;
+        font-size: 13px;
+    }
+    h2 {
+        font-size: 18px;
+    }
+    p {
+        margin-top: 4px;
+    }
+    pre {
+        margin-top: 8px;
+        font-size: 12px;
+    }
+    a {
+        margin-top: 4px;
+    }
+    .buttons {
+        gap: 8px;
+        margin-top: 10px;
+    }
+    .card button {
+        padding: 0 4px;
+    }
 }
 
 @media print {
-  :host { display: none !important; }
+    :host {
+        display: none !important;
+    }
 }

@@ -1,17 +1,32 @@
 <!doctype html>
 <html lang="en">
-  <head><meta charset="utf-8"><title>A huge page</title></head>
-  <body>
-    <main><h1>Ten thousand rows</h1><div id="rows"></div></main>
-    <script>
-      document.querySelector('#rows').innerHTML = '<p>Row with a <a href="#">link</a></p>'.repeat(5000);
-      // What the card said each time the screen was painted.
-      window.painted = [];
-      (function look() {
-        const card = document.querySelector('butiki-app')?.shadowRoot.querySelector('h2')?.textContent;
-        if (card && card !== window.painted.at(-1)) window.painted.push(card);
-        requestAnimationFrame(look);
-      })();
-    </script>
-  </body>
+    <head>
+        <meta charset="utf-8" />
+        <title>A huge page</title>
+    </head>
+    <body>
+        <main>
+            <h1>Ten thousand rows</h1>
+            <div id="rows"></div>
+        </main>
+        <script>
+            document.querySelector('#rows').innerHTML =
+                '<p>Row with a <a href="#">link</a></p>'.repeat(5000);
+            // What the card said each time the screen was painted.
+            window.painted = [];
+            // Whether the card said that it was busy.
+            window.busy = [];
+            const note = (list, value) => {
+                if (value && value !== list.at(-1)) {
+                    list.push(value);
+                }
+            };
+            (function look() {
+                const root = document.querySelector('butiki-app')?.shadowRoot;
+                note(window.painted, root?.querySelector('h2').textContent);
+                note(window.busy, root?.querySelector('.buttons').ariaBusy);
+                requestAnimationFrame(look);
+            })();
+        </script>
+    </body>
 </html>

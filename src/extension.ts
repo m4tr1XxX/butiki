@@ -1,8 +1,17 @@
+/* COMPONENTS */
 import { hunt } from './hunt/index.ts';
-import { assets } from './assets.ts';
 
-// Chrome puts axe.min.js into the page just before this file.
-declare const axe: typeof import('axe-core');
+/* UTILS */
+import { ASSETS } from './assets.ts';
 
-globalThis.butiki?.close(); // on a slow page, two quick clicks both get this far
-globalThis.butiki = hunt({ assets, axe, focus: true });
+/* TYPES */
+import type Axe from 'axe-core';
+
+declare global {
+    /** Chrome puts axe.min.js into the page just before this file. */
+    var axe: typeof Axe;
+}
+
+// On a slow page, two quick clicks both get this far.
+globalThis.butiki?.close();
+globalThis.butiki = hunt({ assets: ASSETS, axe, should_focus: true });

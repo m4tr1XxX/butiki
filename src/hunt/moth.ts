@@ -1,65 +1,133 @@
+/* UTILS */
 import { clamp, lerp, random, smooth } from '../maths.ts';
-import type { Point } from '../types.ts';
-import { spot, type Place } from './place.ts';
+import { spot } from './place.ts';
 
-export type Moth = Place & Point & {
-  state: 'flying' | 'sitting' | 'caught';
-  /** Seconds since it was let out. Below zero it still waits its turn. */
-  age: number;
-  /** Makes no two of them move alike. */
-  seed: number;
-  turn: number;
-  button: HTMLButtonElement;
-  /** While it is caught: how far the mouth has turned it, and how much of it is left. */
-  grip: { turn: number; size: number };
-};
+/* TYPES */
+import type { Clock, Moth, MothPictures, Place, Point } from '../types/index.ts';
 
-const SIZE = 56;
-const FLIGHT = 2.4;
+/** Where it waits before it is let out. */
+const OUTSIDE = -99;
+const SIZE = { NORMAL: 56, POINTED_AT: 1.2 } as const;
+const SEED = { least: 0, most: 9 };
+const TURN = { least: -0.6, most: 0.6 };
 
+/** It comes in circles from the middle of the window, and they get smaller. */
+const FLIGHT = {
+    SECONDS: 2.4,
+    EACH_LATER: 0.28,
+    ROUND: 150,
+    SMALLER: 0.4,
+    SPEED: 5,
+    CENTER: 0.35,
+    HEIGHT: { SPEED: 1.3, SIZE: 0.6 },
+} as const;
+
+/** A moth that sits is almost still. */
+const SITTING = { X: { SPEED: 0.9, SIZE: 2 }, Y: { SPEED: 0.7, SIZE: 1.6 } } as const;
+
+/** How wide its wings are open at least, how much more they open, and how fast they beat. */
+const WINGS = {
+    SITTING: { LEAST: 0.88, MORE: 0.12, SPEED: 3 },
+    FLYING: { LEAST: 0.3, MORE: 0.7, SPEED: 26 },
+    CAUGHT: { LEAST: 0.6, MORE: 0.2, SPEED: 60 },
+    HUNTED: { LEAST: 0.7, MORE: 0.3, SPEED: 34 },
+} as const;
+
+/** The higher it is, the further its shadow. */
+const SHADOW = { COLOR: 'rgba(0, 0, 0, .5)', BLUR: 9, RIGHT: 3, FLYING: 20, SITTING: 6 } as const;
+
+/** A moth for this place. The first in the order flies first. */
 export function createMoth(place: Place, order: number, button: HTMLButtonElement): Moth {
-  return { ...place, x: -99, y: -99, state: 'flying', age: -order * 0.28, seed: random(0, 9), turn: random(-0.6, 0.6), button, grip: { turn: 0, size: 1 } };
+    return {
+        ...place,
+        x: OUTSIDE,
+        y: OUTSIDE,
+        state: 'flying',
+        age: -order * FLIGHT.EACH_LATER,
+        seed: random(SEED),
+        turn: random(TURN),
+        button,
+        grip: { turn: 0, size: 1 },
+    };
 }
 
-/** One step of flying in from the middle of the window, or of sitting almost still. A caught one is moved by the butiki. */
-export function moveMoth(moth: Moth, seconds: number, time: number, still: boolean) {
-  const land = spot(moth.mark, moth.push);
-  moth.age += seconds;
-  if (moth.state === 'flying') {
-    const way = still ? 1 : clamp(moth.age / FLIGHT, 0, 1);
+function flyTo(moth: Moth, land: Point, is_still: boolean) {
+    const way = is_still ? 1 : clamp(moth.age / FLIGHT.SECONDS, 0, 1);
     const near = smooth(way);
-    const round = 150 * (1 - way * 0.4);
-    const angle = moth.seed + moth.age * 5;
-    const from = { x: scrollX + innerWidth / 2 + Math.cos(angle) * round, y: scrollY + innerHeight * 0.35 + Math.sin(angle * 1.3) * round * 0.6 };
-    moth.x = lerp(from.x, land.x, near);
-    moth.y = lerp(from.y, land.y, near);
-    if (way === 1) moth.state = 'sitting';
-  }
-  if (moth.state === 'sitting') {
-    moth.x = land.x + Math.sin(time * 0.9 + moth.seed) * 2;
-    moth.y = land.y + Math.cos(time * 0.7 + moth.seed) * 1.6;
-  }
-  moth.button.style.transform = `translate(${moth.x - scrollX}px, ${moth.y - scrollY}px)`;
+    const round = FLIGHT.ROUND * (1 - way * FLIGHT.SMALLER);
+    const angle = moth.seed + moth.age * FLIGHT.SPEED;
+    const { SPEED, SIZE: height } = FLIGHT.HEIGHT;
+    const x = scrollX + innerWidth / 2 + Math.cos(angle) * round;
+    const y = scrollY + innerHeight * FLIGHT.CENTER + Math.sin(angle * SPEED) * round * height;
+    moth.x = lerp(x, land.x, near);
+    moth.y = lerp(y, land.y, near);
+    if (way === 1) {
+        moth.state = 'sitting';
+    }
 }
 
-export function drawMoth(ctx: CanvasRenderingContext2D, moth: Moth, wings: ImageBitmap, trunk: ImageBitmap, time: number, still: boolean, hunted: boolean) {
-  const { state, seed, grip } = moth;
-  if (state === 'flying' && moth.age < 0) return;
-  let flap = 0.88 + 0.12 * Math.sin(time * 3 + seed);
-  if (state === 'flying') flap = 0.3 + 0.7 * Math.abs(Math.sin(time * 26 + seed));
-  else if (state === 'caught') flap = 0.6 + 0.2 * Math.sin(time * 60);
-  else if (hunted) flap = 0.7 + 0.3 * Math.sin(time * 34);
-  if (still) flap = 1;
-  const size = SIZE * (state === 'caught' ? grip.size : moth.button.matches(':hover, :focus-visible') ? 1.2 : 1);
-  ctx.save();
-  ctx.translate(moth.x, moth.y);
-  ctx.rotate(moth.turn + grip.turn);
-  ctx.shadowColor = 'rgba(0, 0, 0, .5)';
-  ctx.shadowBlur = 9;
-  ctx.shadowOffsetX = 3;
-  ctx.shadowOffsetY = state === 'flying' ? 20 : 6; // the higher it is, the further its shadow
-  ctx.drawImage(wings, (-size * flap) / 2, -size / 2, size * flap, size);
-  ctx.shadowColor = 'transparent';
-  ctx.drawImage(trunk, -size / 2, -size / 2, size, size);
-  ctx.restore();
+/** One step of flying in, or of sitting almost still. A caught one is moved by the butiki. */
+export function moveMoth(moth: Moth, { seconds, time, is_still }: Clock) {
+    const land = spot(moth.mark, moth.push);
+    moth.age += seconds;
+    if (moth.state === 'flying') {
+        flyTo(moth, land, is_still);
+    }
+    if (moth.state === 'sitting') {
+        const { X, Y } = SITTING;
+        moth.x = land.x + Math.sin(time * X.SPEED + moth.seed) * X.SIZE;
+        moth.y = land.y + Math.cos(time * Y.SPEED + moth.seed) * Y.SIZE;
+    }
+    moth.button.style.transform = `translate(${moth.x - scrollX}px, ${moth.y - scrollY}px)`;
+}
+
+/** How wide its wings are open, from 0 to 1. */
+function openWings({ state, seed }: Moth, { time, is_still }: Clock, is_hunted: boolean) {
+    const { SITTING: calm, FLYING, CAUGHT, HUNTED } = WINGS;
+    if (is_still) {
+        return 1;
+    }
+    if (state === 'flying') {
+        return FLYING.LEAST + FLYING.MORE * Math.abs(Math.sin(time * FLYING.SPEED + seed));
+    }
+    if (state === 'caught') {
+        return CAUGHT.LEAST + CAUGHT.MORE * Math.sin(time * CAUGHT.SPEED);
+    }
+    if (is_hunted) {
+        return HUNTED.LEAST + HUNTED.MORE * Math.sin(time * HUNTED.SPEED);
+    }
+    return calm.LEAST + calm.MORE * Math.sin(time * calm.SPEED + seed);
+}
+
+function sizeOf({ state, grip, button }: Moth) {
+    if (state === 'caught') {
+        return SIZE.NORMAL * grip.size;
+    }
+    return SIZE.NORMAL * (button.matches(':hover, :focus-visible') ? SIZE.POINTED_AT : 1);
+}
+
+/** Draws a moth where it is now, with its shadow. */
+export function drawMoth(
+    ctx: CanvasRenderingContext2D,
+    moth: Moth,
+    { wings, trunk }: MothPictures,
+    clock: Clock & { is_hunted: boolean },
+) {
+    const is_flying = moth.state === 'flying';
+    if (is_flying && moth.age < 0) {
+        return;
+    }
+    const size = sizeOf(moth);
+    const width = size * openWings(moth, clock, clock.is_hunted);
+    ctx.save();
+    ctx.translate(moth.x, moth.y);
+    ctx.rotate(moth.turn + moth.grip.turn);
+    ctx.shadowColor = SHADOW.COLOR;
+    ctx.shadowBlur = SHADOW.BLUR;
+    ctx.shadowOffsetX = SHADOW.RIGHT;
+    ctx.shadowOffsetY = is_flying ? SHADOW.FLYING : SHADOW.SITTING;
+    ctx.drawImage(wings, -width / 2, -size / 2, width, size);
+    ctx.shadowColor = 'transparent';
+    ctx.drawImage(trunk, -size / 2, -size / 2, size, size);
+    ctx.restore();
 }

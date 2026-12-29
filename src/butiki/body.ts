@@ -1,184 +1,153 @@
-import { angle, clamp, distance, lerp, smooth, toward, wrap } from '../maths.ts';
-import type { Mesh, Placed, Point } from '../types.ts';
+/* UTILS */
+import { angleBetween, clamp, lerp, RIGHT_ANGLE, toward, wrap } from '../maths.ts';
+import { BEND, HEAD, LICK, LUMP, NEW_TAIL, SPINE, SWING, WAG } from './constants.ts';
+import { createFeet, walk } from './feet.ts';
 
-/** The spine is a chain of nodes from the nose to the tip of the tail, all as far apart. Lengths are in units: one is a pixel in a window 1150 wide. */
-export const NODES = 34;
-export const GAP = 7;
-/** This node leads, and the rest of the spine follows it. */
-export const NECK = 6;
-/** Where the tail begins, and where it comes off. */
-export const TAIL = 19;
-/** How far one joint can bend, in radians. */
-export const BEND = { trunk: 0.19, tail: 0.27 };
-
-export type Foot = Placed & {
-  front: boolean;
-  /** Feet step in diagonal pairs. */
-  pair: number;
-  /** Where the hip is: which node, and how far to the right of it. */
-  at: number;
-  hip: number;
-  /** The lengths of the leg's two bones. */
-  upper: number;
-  lower: number;
-  /** Where the foot stands in the picture: to the right of the hip's node, and ahead of it. */
-  out: number;
-  ahead: number;
-  /** How far through a step, from 0 to 1. At 1 it is planted. */
-  step: number;
-  lift: number;
-  pace: number;
-  from: Placed;
-};
-
-/** Units for each pixel of the picture. */
-export const unitsIn = (mesh: Mesh) => (GAP * (NODES - 1)) / (mesh.end - mesh.top);
+/* TYPES */
+import type { Foot, Mesh, Placed, Point } from '../types/index.ts';
 
 /** A place between two nodes. */
 export function along(nodes: Placed[], at: number): Placed {
-  const i = clamp(Math.floor(at), 0, nodes.length - 2);
-  const [p, q, way] = [nodes[i], nodes[i + 1], at - i];
-  return { x: lerp(p.x, q.x, way), y: lerp(p.y, q.y, way), a: p.a + wrap(q.a - p.a) * way };
+    const index = clamp(Math.floor(at), 0, nodes.length - 2);
+    const [node, next, way] = [nodes[index], nodes[index + 1], at - index];
+    return {
+        x: lerp(node.x, next.x, way),
+        y: lerp(node.y, next.y, way),
+        angle: node.angle + wrap(next.angle - node.angle) * way,
+    };
 }
 
-export type Body = ReturnType<typeof createBody>;
-
-/** The skeleton: a spine that follows the neck, and four feet that hold on to the page. Only maths, nothing is drawn here. */
-export function createBody(mesh: Mesh) {
-  const unit = unitsIn(mesh);
-  const length = (p: number[], q: number[]) => Math.hypot(q[0] - p[0], q[1] - p[1]) * unit;
-  const feet: Foot[] = mesh.joints.map(([hip, knee, foot], i) => ({
-    x: 0, y: 0, a: 0,
-    front: i < 2,
-    pair: i === 0 || i === 3 ? 0 : 1,
-    at: ((hip[1] - mesh.top) * unit) / GAP,
-    hip: (hip[0] - mesh.mid) * unit,
-    upper: length(hip, knee),
-    lower: length(knee, foot),
-    out: (foot[0] - mesh.mid) * unit,
-    ahead: (hip[1] - foot[1]) * unit,
-    step: 1, lift: 0, pace: 0,
-    from: { x: 0, y: 0, a: 0 },
-  }));
-
-  const body = {
-    // The neck: where it is, which way it goes, and how fast.
-    x: 0, y: 0, a: 0, speed: 0,
-    scale: 1,
+/**
+ * The skeleton: a spine that follows the neck, and four feet that hold on to the page.
+ * Only maths, nothing is drawn here.
+ */
+export class Body implements Placed {
+    /** The neck: where it is, which way it goes, and how fast. */
+    x = 0;
+    y = 0;
+    angle = 0;
+    speed = 0;
+    scale = 1;
     /** How far the head is turned, and shaken. */
-    look: 0, shake: 0,
+    look = 0;
+    shake = 0;
     /** The tip of the tail quivers just before it bites. */
-    quiver: false,
+    is_quivering = false;
     /** How much of the tail is there, from 0 to 1. */
-    tail: 1,
+    tail = 1;
     /** Goes on while it moves, and makes it breathe. */
-    time: 0,
+    time = 0;
     /** Which node the swallowed moth has come to, or -1. */
-    lump: -1,
+    lump = -1;
     /** Licking: from 1 down to 0. `side` is which eye. */
-    lick: 0, lips: 0, side: 1,
-    nodes: Array.from({ length: NODES }, (): Placed => ({ x: 0, y: 0, a: 0 })),
-    feet,
-    on, move, place, shift,
-  };
+    lick = 0;
+    lips = 0;
+    side = 1;
+    readonly nodes = Array.from({ length: SPINE.NODES }, (): Placed => ({ x: 0, y: 0, angle: 0 }));
+    readonly feet: Foot[];
+    private stride = 0;
 
-  let stride = 0; // a walking gecko swings from side to side
-  const heading = () => body.a + Math.sin(stride) * 0.3 * Math.min(1, body.speed / 220);
-
-  /** A place on the body: at a node, so many units to its right, and so many ahead. */
-  function on(at: number, right: number, ahead = 0): Placed {
-    const node = along(body.nodes, at);
-    const f = toward(node.a, ahead * body.scale);
-    const r = toward(node.a + Math.PI / 2, right * body.scale);
-    return { x: node.x + f.x + r.x, y: node.y + f.y + r.y, a: node.a };
-  }
-
-  function move(seconds: number, time: number) {
-    body.time = time;
-    const step = toward(body.speed < 0 ? body.a : heading(), body.speed * seconds);
-    body.x += step.x;
-    body.y += step.y;
-    stride += (Math.abs(body.speed) * seconds) / (24 * body.scale);
-    if (body.lump >= 0) body.lump += seconds * 11;
-    if (body.lump > 16) body.lump = -1;
-    body.lick = Math.max(0, body.lick - seconds / 1.1);
-    body.lips = Math.max(0, body.lips - seconds / 0.9);
-    body.tail = Math.min(1, body.tail + seconds / 7);
-    pose(seconds, time);
-    walk(seconds);
-  }
-
-  function pose(seconds: number, time: number) {
-    const { nodes, scale } = body;
-    const gap = GAP * scale;
-    const a = heading();
-    Object.assign(nodes[NECK], { x: body.x, y: body.y, a });
-    for (let i = NECK - 1; i >= 0; i--) {
-      const turned = a + (body.look + body.shake) * (i < 4 ? 1 : 0.5);
-      const d = toward(turned, gap);
-      Object.assign(nodes[i], { x: nodes[i + 1].x + d.x, y: nodes[i + 1].y + d.y, a: turned });
+    constructor(mesh: Mesh) {
+        this.feet = createFeet(mesh);
     }
-    for (let i = NECK + 1; i < NODES; i++) {
-      const [node, ahead] = [nodes[i], nodes[i - 1]];
-      if (i > TAIL && seconds) {
-        const quick = body.quiver && i > 25;
-        const wag = Math.sin(time * (quick ? 26 : 1.7) - i * 0.42) * (quick ? 90 : 13) * ((i - TAIL) / 15) * scale * seconds;
-        const d = toward(node.a + Math.PI / 2, wag);
-        node.x += d.x;
-        node.y += d.y;
-      }
-      const most = i < TAIL ? BEND.trunk : BEND.tail;
-      node.a = ahead.a + clamp(wrap(angle(node, ahead) - ahead.a), -most, most);
-      const d = toward(node.a, gap);
-      node.x = ahead.x - d.x;
-      node.y = ahead.y - d.y;
+
+    /** Which way it goes at this moment of its swing. */
+    heading() {
+        const size = Math.min(1, this.speed / SWING.FULL_AT_SPEED);
+        return this.angle + Math.sin(this.stride) * SWING.ANGLE * size;
     }
-  }
 
-  /** Each foot holds the page until the body has moved on. Then it steps, together with the one across. */
-  function walk(seconds: number) {
-    const { scale, speed } = body;
-    for (const foot of feet) {
-      const rest = on(foot.at, foot.out, foot.ahead);
-      if (foot.step < 1) {
-        foot.step = Math.min(1, foot.step + seconds / foot.pace);
-        const way = smooth(foot.step);
-        const lead = toward(heading(), Math.min(speed * 0.045, 15 * scale));
-        foot.x = lerp(foot.from.x, rest.x + lead.x, way);
-        foot.y = lerp(foot.from.y, rest.y + lead.y, way);
-        foot.a = foot.from.a + wrap(rest.a - foot.from.a) * way;
-        foot.lift = Math.sin(foot.step * Math.PI);
-        continue;
-      }
-      foot.lift = 0;
-      const off = distance(foot, rest);
-      const twisted = Math.abs(wrap(rest.a - foot.a)) > 0.6;
-      const othersStand = feet.every((other) => other.pair === foot.pair || other.step === 1);
-      if (off > 30 * scale || ((off > (speed > 30 ? 13 : 9) * scale || twisted) && othersStand)) {
-        foot.from = { x: foot.x, y: foot.y, a: foot.a };
-        foot.step = 0;
-        foot.pace = speed > 200 ? 0.07 : 0.15;
-      }
+    /** A place on the body: at a node, so many units to its right, and so many ahead. */
+    on(at: number, right: number, ahead = 0): Placed {
+        const node = along(this.nodes, at);
+        const front = toward(node.angle, ahead * this.scale);
+        const side = toward(node.angle + RIGHT_ANGLE, right * this.scale);
+        return { x: node.x + front.x + side.x, y: node.y + front.y + side.y, angle: node.angle };
     }
-  }
 
-  /** Puts it somewhere at once, standing straight. */
-  function place(at: Placed) {
-    Object.assign(body, at, { speed: 0, look: 0, shake: 0 });
-    body.nodes.forEach((node, i) => {
-      const back = toward(at.a, (NECK - i) * GAP * body.scale);
-      Object.assign(node, { x: at.x + back.x, y: at.y + back.y, a: at.a });
-    });
-    for (const foot of feet) Object.assign(foot, on(foot.at, foot.out, foot.ahead), { step: 1, lift: 0 });
-  }
-
-  /** Moves all of it by the same distance. */
-  function shift(by: Point) {
-    for (const point of [body, ...body.nodes, ...feet, ...feet.map((foot) => foot.from)]) {
-      point.x += by.x;
-      point.y += by.y;
+    /** One step in time: the neck goes on, and everything else follows. */
+    move(seconds: number, time: number) {
+        this.time = time;
+        const step = toward(this.speed < 0 ? this.angle : this.heading(), this.speed * seconds);
+        this.x += step.x;
+        this.y += step.y;
+        this.stride += (Math.abs(this.speed) * seconds) / (SWING.STRIDE * this.scale);
+        if (this.lump >= 0) {
+            this.lump += seconds * LUMP.SPEED;
+        }
+        if (this.lump > LUMP.LAST) {
+            this.lump = -1;
+        }
+        this.lick = Math.max(0, this.lick - seconds / LICK.EYE_SECONDS);
+        this.lips = Math.max(0, this.lips - seconds / LICK.LIPS_SECONDS);
+        this.tail = Math.min(1, this.tail + seconds / NEW_TAIL.SECONDS);
+        this.turnHead();
+        this.pullBack(seconds);
+        walk(this, seconds);
     }
-  }
 
-  return body;
+    /** Puts it somewhere at once, standing straight. */
+    place(at: Placed) {
+        Object.assign(this, at, { speed: 0, look: 0, shake: 0 });
+        this.nodes.forEach((node, index) => {
+            const back = toward(at.angle, (SPINE.NECK - index) * SPINE.GAP * this.scale);
+            Object.assign(node, { x: at.x + back.x, y: at.y + back.y, angle: at.angle });
+        });
+        for (const foot of this.feet) {
+            Object.assign(foot, this.on(foot.node, foot.out, foot.ahead), { step: 1, lift: 0 });
+        }
+    }
+
+    /** Moves all of it by the same distance. */
+    shift(by: Point) {
+        const starts = this.feet.map((foot) => foot.from);
+        for (const point of [this, ...this.nodes, ...this.feet, ...starts]) {
+            point.x += by.x;
+            point.y += by.y;
+        }
+    }
+
+    /** From the neck to the nose. */
+    private turnHead() {
+        const { nodes } = this;
+        const angle = this.heading();
+        Object.assign(nodes[SPINE.NECK], { x: this.x, y: this.y, angle });
+        for (let index = SPINE.NECK - 1; index >= 0; index--) {
+            const turned =
+                angle + (this.look + this.shake) * (index < HEAD.END ? 1 : HEAD.NECK_SHARE);
+            const step = toward(turned, SPINE.GAP * this.scale);
+            const behind = nodes[index + 1];
+            Object.assign(nodes[index], {
+                x: behind.x + step.x,
+                y: behind.y + step.y,
+                angle: turned,
+            });
+        }
+    }
+
+    /** From the neck to the tip of the tail: each node is pulled by the one ahead of it. */
+    private pullBack(seconds: number) {
+        for (let index = SPINE.NECK + 1; index < SPINE.NODES; index++) {
+            const [node, ahead] = [this.nodes[index], this.nodes[index - 1]];
+            if (index > SPINE.TAIL && seconds) {
+                this.wag(node, index, seconds);
+            }
+            const most = index < SPINE.TAIL ? BEND.TRUNK : BEND.TAIL;
+            const bend = wrap(angleBetween(node, ahead) - ahead.angle);
+            node.angle = ahead.angle + clamp(bend, -most, most);
+            const step = toward(node.angle, SPINE.GAP * this.scale);
+            node.x = ahead.x - step.x;
+            node.y = ahead.y - step.y;
+        }
+    }
+
+    private wag(node: Placed, index: number, seconds: number) {
+        const is_tip = this.is_quivering && index > WAG.QUIVER_AFTER;
+        const { SPEED, SIZE } = is_tip ? WAG.QUIVER : WAG.CALM;
+        const wave = Math.sin(this.time * SPEED - index * WAG.WAVE);
+        const size = SIZE * ((index - SPINE.TAIL) / WAG.NODES);
+        const step = toward(node.angle + RIGHT_ANGLE, wave * size * this.scale * seconds);
+        node.x += step.x;
+        node.y += step.y;
+    }
 }

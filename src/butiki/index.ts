@@ -1,48 +1,71 @@
-import type { Box, Mesh, Point } from '../types.ts';
-import { clamp } from '../maths.ts';
-import { createBody } from './body.ts';
-import { createPainter } from './draw.ts';
-import { createMind } from './mind.ts';
-import { createSkin } from './skin.ts';
+/* UTILS */
+import { clamp, RIGHT_ANGLE } from '../maths.ts';
+import { Body } from './body.ts';
+import { OUTSIDE, SCALE } from './constants.ts';
+import { Mind } from './mind.ts';
+import { Painter } from './painter.ts';
+import { Skin } from './skin.ts';
 
-export type Butiki = ReturnType<typeof createButiki>;
+/* TYPES */
+import type { Box, Mesh, Point } from '../types/index.ts';
 
-/** The house lizard. `swallowed` is called each time a moth has gone down. */
-export function createButiki(ctx: CanvasRenderingContext2D, mesh: Mesh, picture: ImageBitmap, swallowed: () => void) {
-  const body = createBody(mesh);
-  const mind = createMind(body, swallowed);
-  const skin = createSkin(mesh, picture, body);
-  const painter = createPainter(ctx, body, skin);
+/** The house lizard: a body, a mind that moves it, and a painter that draws it. */
+export class Butiki {
+    readonly mind: Mind;
+    private readonly body: Body;
+    private readonly skin: Skin;
+    private readonly painter: Painter;
 
-  return {
+    /** `onSwallow` is called each time a moth has gone down. */
+    constructor(
+        ctx: CanvasRenderingContext2D,
+        mesh: Mesh,
+        picture: ImageBitmap,
+        onSwallow: () => void,
+    ) {
+        this.body = new Body(mesh);
+        this.mind = new Mind(this.body, onSwallow);
+        this.skin = new Skin(mesh, picture, this.body);
+        this.painter = new Painter(ctx, this.body, this.skin);
+    }
+
     /** Whether this browser can bend the picture. If not, the butiki can only sit. */
-    bends: skin.bends,
-    hunt: mind.hunt,
-    leave: mind.leave,
-    grip: mind.grip,
-    notice: mind.notice,
-    sit: mind.sit,
-    draw: painter.draw,
-    close: skin.close,
+    get can_bend() {
+        return this.skin.can_bend;
+    }
 
     /** Comes in from above the window. */
     enter(view: Box) {
-      body.place({ x: view.x + view.w * 0.5, y: view.y - 60 * body.scale, a: Math.PI / 2 });
-    },
+        const above = view.y - OUTSIDE.ENTER * this.body.scale;
+        this.body.place({ x: view.x + view.width / 2, y: above, angle: RIGHT_ANGLE });
+    }
 
+    /** One step in time. */
     step(seconds: number, time: number, view: Box, moths: Point[]) {
-      mind.think(seconds, time, view, moths);
-      body.move(seconds, time);
-    },
+        this.mind.think(seconds, time, view, moths);
+        this.body.move(seconds, time);
+    }
 
+    /** Draws it as it is now. */
+    draw(seconds: number, view: Box) {
+        this.painter.draw(seconds, view);
+    }
+
+    /** Someone pressed on the page. If that was on the butiki, it drops its tail and runs. */
     grab(at: Point, view: Box) {
-      const tail = mind.grab(at, view);
-      if (tail) painter.drop(tail);
-    },
+        const tail = this.mind.grab(at, view);
+        if (tail) {
+            this.painter.drop(tail);
+        }
+    }
 
-    /** A bigger window gets a bigger butiki. */
+    /** Makes it as big as the window needs. */
     fit(view: Box) {
-      body.scale = clamp(view.w / 1150, 0.8, 1.35);
-    },
-  };
+        this.body.scale = clamp(view.width / SCALE.WINDOW, SCALE.LEAST, SCALE.MOST);
+    }
+
+    /** Gives back what it took from the graphics card. */
+    close() {
+        this.skin.close();
+    }
 }

@@ -1,41 +1,82 @@
-// Films the demo page for the README, frame by frame. Time stands still between two frames, so it is smooth on any computer.
-// Run: npm run clip
+/**
+ * Films the demo page for the README, frame by frame. Time stands still between two frames, so it
+ * is smooth on any computer.
+ *
+ * Run: npm run clip
+ */
+
+/* PLUGINS */
 import { chromium } from '@playwright/test';
 import sharp from 'sharp';
-import { statSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
-const path = (from) => fileURLToPath(new URL(from, import.meta.url));
-const FRAME = 70; // milliseconds
-const frames = [];
+/* UTILS */
+import { logSize, pathTo } from './pictures.mjs';
 
-const browser = await chromium.launch({ channel: 'chromium' });
-try {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 700 } });
-  await page.route('http://demo.test/**', (route) => route.fulfill({ path: path(`../dist/demo${new URL(route.request().url()).pathname}`) }));
-  await page.clock.install();
-  await page.goto('http://demo.test/index.html');
-  await page.waitForTimeout(1500); // fonts and pictures load in real time
+const CLIP = '../docs/butiki.webp';
+const WINDOW = { width: 1200, height: 700 };
+const WIDTH = 800;
+const WEBP = { quality: 55, effort: 5, loop: 0 };
+/** All in milliseconds. Fonts and pictures load in real time. */
+const FRAME = 70;
+const LOADING = 1500;
+/** What happens: how long to film, and then which moth is clicked. */
+const SCENES = [
+    { milliseconds: 3600, moth: /^Too faint/ },
+    { milliseconds: 5200, moth: /^Picture/ },
+    { milliseconds: 5400 },
+];
 
-  const film = async (seconds) => {
-    for (let left = seconds * 1000; left > 0; left -= FRAME) {
-      await page.clock.runFor(FRAME);
-      frames.push(await sharp(await page.screenshot()).resize(800).removeAlpha().raw().toBuffer({ resolveWithObject: true }));
-    }
-  };
-  const moth = (name) => page.getByRole('button', { name }).dispatchEvent('click');
-
-  await film(3.6);
-  await moth(/^Too faint/);
-  await film(5.2);
-  await moth(/^Picture/);
-  await film(5.4);
-} finally {
-  await browser.close();
+async function openDemo(browser) {
+    const page = await browser.newPage({ viewport: WINDOW });
+    await page.route('http://demo.test/**', (route) => {
+        const { pathname } = new URL(route.request().url());
+        return route.fulfill({ path: pathTo(`../dist/demo${pathname}`) });
+    });
+    await page.clock.install();
+    await page.goto('http://demo.test/index.html');
+    await page.waitForTimeout(LOADING);
+    return page;
 }
 
-const { width, height, channels } = frames[0].info;
-await sharp(Buffer.concat(frames.map(({ data }) => data)), { raw: { width, height: height * frames.length, channels, pageHeight: height }, limitInputPixels: false })
-  .webp({ quality: 55, effort: 5, loop: 0, delay: frames.map(() => FRAME) })
-  .toFile(path('../docs/butiki.webp'));
-console.log(`docs/butiki.webp: ${frames.length} frames, ${(statSync(path('../docs/butiki.webp')).size / 1024 / 1024).toFixed(1)} MB`);
+async function takeFrame(page) {
+    await page.clock.runFor(FRAME);
+    return sharp(await page.screenshot())
+        .resize(WIDTH)
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+}
+
+async function film(page) {
+    const frames = [];
+    for (const { milliseconds, moth } of SCENES) {
+        for (let left = milliseconds; left > 0; left -= FRAME) {
+            frames.push(await takeFrame(page));
+        }
+        if (moth) {
+            await page.getByRole('button', { name: moth }).dispatchEvent('click');
+        }
+    }
+    return frames;
+}
+
+async function saveClip(frames) {
+    const { width, height, channels } = frames[0].info;
+    const raw = { width, height: height * frames.length, channels, pageHeight: height };
+    await sharp(Buffer.concat(frames.map(({ data }) => data)), { raw, limitInputPixels: false })
+        .webp({ ...WEBP, delay: frames.map(() => FRAME) })
+        .toFile(pathTo(CLIP));
+    console.log(`${frames.length} frames`);
+    logSize(CLIP);
+}
+
+async function makeClip() {
+    const browser = await chromium.launch({ channel: 'chromium' });
+    try {
+        await saveClip(await film(await openDemo(browser)));
+    } finally {
+        await browser.close();
+    }
+}
+
+await makeClip();
