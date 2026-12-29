@@ -7,6 +7,7 @@
   "type": "module",
   "scripts": {
     "pictures": "node art/rig.mjs",
+    "clip": "npm run build && node art/clip.mjs",
     "build": "node build.mjs",
     "types": "tsc",
     "unit": "node --test --experimental-strip-types \"test/unit/*.test.ts\"",
