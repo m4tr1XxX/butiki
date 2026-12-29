@@ -1,0 +1,26 @@
+{
+  "name": "butiki",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A house lizard that hunts the accessibility bugs on the page you are looking at.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "pictures": "node art/rig.mjs",
+    "build": "node build.mjs",
+    "types": "tsc",
+    "unit": "node --test --experimental-strip-types \"test/unit/*.test.ts\"",
+    "e2e": "playwright test",
+    "check": "npm run types && npm run unit && npm run build && npm run e2e"
+  },
+  "dependencies": {
+    "axe-core": "4.14.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/chrome": "0.3.10",
+    "esbuild": "0.28.2",
+    "sharp": "0.35.6",
+    "typescript": "7.1.2"
+  }
+}
