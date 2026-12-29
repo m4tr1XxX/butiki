@@ -73,6 +73,6 @@ form button { height: 50px; padding: 0 20px; background: var(--mango); color: va
   .lamps li .tag, .lamps li:nth-child(n + 2) .tag { position: relative; left: 50%; right: auto; top: 10px; gap: 0 8px; padding: 6px 6px 6px 10px; font-size: 16px; translate: -50% 0; }
   h1 { font-size: 27vw; }
   .line { margin-top: 18px; font-size: 22px; }
-  form input { flex: 1; width: auto; min-width: 0; }
+  form input { flex: 1; width: 0; min-width: 0; }
   form button { flex: none; }
 }

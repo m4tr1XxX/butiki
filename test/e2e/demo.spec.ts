@@ -57,6 +57,8 @@ for (const [width, height] of [[1440, 813], [1280, 720], [392, 760], [360, 640]]
     await page.setViewportSize({ width, height });
     await page.goto('http://demo.test/index.html');
     await expect(moths(page)).toHaveCount(5);
+    // A wide font: other computers have other ones to fall back on when ours can't be loaded.
+    await page.addStyleTag({ content: 'body { font-family: Verdana, "DejaVu Sans" }' });
     const cut = await page.locator('body :is(a, button, p, h1, input, img)').evaluateAll((all) => all
       .map((el) => ({ what: el.textContent || el.tagName, box: el.getBoundingClientRect() }))
       .filter(({ box }) => box.left < 0 || box.right > innerWidth)
