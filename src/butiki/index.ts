@@ -8,9 +8,9 @@ import { createSkin } from './skin.ts';
 export type Butiki = ReturnType<typeof createButiki>;
 
 /** The house lizard. `swallowed` is called each time a moth has gone down. */
-export function createButiki(ctx: CanvasRenderingContext2D, mesh: Mesh, picture: ImageBitmap, follow: boolean, swallowed: () => void) {
+export function createButiki(ctx: CanvasRenderingContext2D, mesh: Mesh, picture: ImageBitmap, swallowed: () => void) {
   const body = createBody(mesh);
-  const mind = createMind(body, follow, swallowed);
+  const mind = createMind(body, swallowed);
   const skin = createSkin(mesh, picture, body);
   const painter = createPainter(ctx, body, skin);
 

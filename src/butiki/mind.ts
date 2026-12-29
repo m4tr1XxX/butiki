@@ -11,7 +11,7 @@ const HOLD = 0.85;
 type Goal = Point & { keep: number; slack: number; face?: number };
 
 /** What the butiki wants, and how it moves to get it. `swallowed` is called when a moth has gone down. */
-export function createMind(body: Body, follow: boolean, swallowed: () => void) {
+export function createMind(body: Body, swallowed: () => void) {
   let mode: 'free' | 'aim' | 'lunge' | 'hold' = 'free';
   let left = 0; // seconds left of aiming, lunging or holding
   let going = false;
@@ -28,14 +28,13 @@ export function createMind(body: Body, follow: boolean, swallowed: () => void) {
     const { scale } = body;
     if (prey) return { ...prey, keep: (REACH + 24) * scale, slack: 4 };
     if (run.left > 0) return { ...run, keep: 10, slack: 4 };
-    if (!follow) return resting(view);
     if (time - cursor.at < 5) return { ...cursor, keep: 100 * scale, slack: 60 * scale };
     const [near] = moths.filter(({ y }) => y > view.y && y < view.y + view.h).sort((a, b) => distance(a, body) - distance(b, body));
     if (near) return { x: near.x, y: near.y, keep: 125 * scale, slack: 60 * scale };
-    return { x: view.x + view.w * 0.4, y: view.y + view.h * 0.45, keep: 30 * scale, slack: 120 * scale };
+    return resting(view);
   }
 
-  /** On a page someone is reading, it rests at the nearest side of the window, lying along the edge. */
+  /** Someone may be reading, so with nothing to do it rests at the nearest side of the window, lying along the edge. */
   function resting(view: Box): Goal {
     const { scale } = body;
     const x = body.x < view.x + view.w / 2 ? view.x + 44 * scale : view.x + view.w - 44 * scale;
@@ -129,10 +128,10 @@ export function createMind(body: Body, follow: boolean, swallowed: () => void) {
           }
         }
         if (to.face !== undefined && !going) {
-          // At rest: straight up or down, and only the head follows the cursor.
+          // At rest: straight up or down.
           const straight = wrap(to.face - body.a);
           if (Math.abs(straight) > 0.05) body.a += clamp(straight, -1, 1) * seconds * 4.5;
-          watch = time - cursor.at < 5 ? wrap(angle(body, cursor) - body.a) : 0;
+          watch = 0;
         } else if (speed > 0 || (prey && speed === 0) || Math.abs(turn) > 0.6) body.a += clamp(turn, -1, 1) * seconds * (speed > 0 ? 7.5 : 4.5);
         if (speed > 0) speed *= clamp(Math.cos(turn), 0.12, 1);
         // A gecko has no eyelids to blink with, so now and then it licks its eye.

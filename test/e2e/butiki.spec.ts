@@ -27,6 +27,18 @@ test('it comes out, hunts a moth and eats it', async ({ page, open, click }) => 
   await expect(page.getByRole('region', { name: 'Butiki' })).toContainText('1 of 2 kinds of bugs eaten');
 });
 
+test('it follows the cursor on any page', async ({ page, open, click }) => {
+  await open('clean.html');
+  await click();
+  for (const [x, y] of [[1000, 500], [300, 250]]) {
+    await expect.poll(async () => {
+      await page.mouse.move(x + Math.random() * 4, y);
+      const at = await drawn(page);
+      return Math.hypot(at.x - x, at.y - y);
+    }, { timeout: 8000 }).toBeLessThan(330);
+  }
+});
+
 test('with nothing to hunt it rests at the side of the window', async ({ page, open, click }) => {
   await open('clean.html');
   await click();

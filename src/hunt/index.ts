@@ -14,7 +14,7 @@ const ROUND = 6;
 const kinds = (n: number) => `${n} ${n === 1 ? 'kind' : 'kinds'} of bugs`;
 
 /** Checks the page, lets out a moth for each cause it finds, and sends the butiki after the ones that are clicked. */
-export function hunt({ assets, axe, follow }: Options): Hunt {
+export function hunt({ assets, axe, focus }: Options): Hunt {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const over = new AbortController();
   const card = createCard({ eat, copy, again: look, still: holdStill, close }, over.signal);
@@ -68,11 +68,11 @@ export function hunt({ assets, axe, follow }: Options): Hunt {
   async function start() {
     looking();
     card.stay();
-    if (!follow) card.focus(); // someone clicked the icon; the demo page starts by itself, and must not take the focus
+    if (focus) card.focus();
     let gecko: ImageBitmap;
     [gecko, wings, trunk] = await Promise.all([assets.gecko, assets.wings, assets.trunk].map((bytes) => createImageBitmap(new Blob([bytes], { type: 'image/webp' }))));
     if (over.signal.aborted) return;
-    butiki = createButiki(ctx, assets.mesh, gecko, follow, swallow);
+    butiki = createButiki(ctx, assets.mesh, gecko, swallow);
     sits ||= !butiki.bends;
     still = sits;
     fit();

@@ -44,8 +44,8 @@ export type Assets = { mesh: Mesh; gecko: Uint8Array<ArrayBuffer>; wings: Uint8A
 export type Options = {
   assets: Assets;
   axe: typeof import('axe-core');
-  /** Chase the cursor, as on the demo page. On other people's pages it rests at the window's edge. */
-  follow: boolean;
+  /** Start with the focus in the card, because someone clicked the icon. The demo page starts by itself, and must not take it. */
+  focus: boolean;
 };
 
 export type Hunt = {

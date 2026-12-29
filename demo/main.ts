@@ -7,7 +7,7 @@ let butiki: Hunt | undefined;
 
 function start() {
   butiki?.close();
-  butiki = hunt({ assets, axe, follow: true });
+  butiki = hunt({ assets, axe, focus: false });
 }
 
 document.querySelector('#start')!.addEventListener('click', start);

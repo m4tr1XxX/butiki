@@ -11,11 +11,11 @@ const view = { x: 0, y: 0, w: 1440, h: 813 };
 const STEP = 1 / 60;
 
 /** A butiki in an empty window. `run` lets time pass, and calls `each` after every frame. */
-function setup(follow: boolean) {
+function setup() {
   const eaten: number[] = [];
   let time = 0;
   const body = createBody(mesh);
-  const mind = createMind(body, follow, () => eaten.push(time));
+  const mind = createMind(body, () => eaten.push(time));
   body.scale = 1.25;
   body.place({ x: 700, y: 300, a: 0 });
   const run = (seconds: number, each = () => {}) => {
@@ -30,7 +30,7 @@ function setup(follow: boolean) {
 }
 
 test('its spine never stretches, and no joint bends too far', () => {
-  const { body, run, look } = setup(true);
+  const { body, run, look } = setup();
   let at = 0;
   run(20, () => {
     look({ x: 700 + Math.cos(at) * 600, y: 400 + Math.sin(at * 1.7) * 350 });
@@ -44,7 +44,7 @@ test('its spine never stretches, and no joint bends too far', () => {
 });
 
 test('a foot that stands on the page does not slide', () => {
-  const { body, run, look } = setup(true);
+  const { body, run, look } = setup();
   let before = body.feet.map((foot) => ({ ...foot }));
   let steps = 0;
   look({ x: 1300, y: 700 });
@@ -58,29 +58,28 @@ test('a foot that stands on the page does not slide', () => {
   assert.ok(steps > 20, 'it did walk');
 });
 
-test('on other people’s pages it rests at the edge, and only its head follows the cursor', () => {
-  const { body, run, look } = setup(false);
-  body.place({ x: 720, y: -75, a: Math.PI / 2 }); // it comes in from above
-  look({ x: 720, y: 600 });
-  run(12);
-  assert.ok(Math.min(body.x, view.w - body.x) < 80, `it rests at ${body.x}`);
-  const { x, y } = body;
-  const inward = Math.max(...body.nodes.map((node) => Math.abs(node.x - x)));
-  assert.ok(inward < 50 * body.scale, `it lies along the edge, but its body reaches ${inward} into the page`);
-  run(3, () => look({ x: 720, y: 400 }));
-  assert.ok(distance(body, { x, y }) < 1, 'it stays where it is');
-  assert.ok(Math.abs(body.look) > 0.3, 'its head turned');
-});
-
-test('on the demo page it comes to the cursor', () => {
-  const { body, run, look } = setup(true);
+test('it comes to the cursor', () => {
+  const { body, run, look } = setup();
   look({ x: 1200, y: 600 });
   run(4);
   assert.ok(distance(body, { x: 1200, y: 600 }) < 230, `still ${distance(body, { x: 1200, y: 600 })} away`);
 });
 
+test('left alone with nothing to hunt, it goes to rest along the edge', () => {
+  const { body, run, look } = setup();
+  body.place({ x: 720, y: -75, a: Math.PI / 2 }); // it comes in from above
+  look({ x: 720, y: 600 });
+  run(17);
+  assert.ok(Math.min(body.x, view.w - body.x) < 80, `it rests at ${body.x}`);
+  const { x, y } = body;
+  const inward = Math.max(...body.nodes.map((node) => Math.abs(node.x - x)));
+  assert.ok(inward < 50 * body.scale, `it lies along the edge, but its body reaches ${inward} into the page`);
+  run(3);
+  assert.ok(distance(body, { x, y }) < 1, 'it stays where it is');
+});
+
 test('it hunts, bites, holds and swallows, once', () => {
-  const { body, mind, eaten, run } = setup(false);
+  const { body, mind, eaten, run } = setup();
   const moth = { x: 1100, y: 650 };
   let held = 0;
   mind.hunt(moth);
@@ -95,7 +94,7 @@ test('it hunts, bites, holds and swallows, once', () => {
 });
 
 test('it lets go of a moth that is gone', () => {
-  const { mind, eaten, run } = setup(false);
+  const { mind, eaten, run } = setup();
   mind.hunt({ x: 1100, y: 650 });
   run(0.3);
   mind.leave();
@@ -104,7 +103,7 @@ test('it lets go of a moth that is gone', () => {
 });
 
 test('grabbed, it drops its tail, runs, and grows a new one', () => {
-  const { body, mind, run } = setup(false);
+  const { body, mind, run } = setup();
   assert.equal(mind.grab({ x: 20, y: 800 }, view), null, 'not when the click is elsewhere');
   const { x, y } = body.nodes[TAIL + 4];
   const tail = mind.grab({ x, y }, view);
@@ -118,7 +117,7 @@ test('grabbed, it drops its tail, runs, and grows a new one', () => {
 });
 
 test('it runs back when the page is scrolled away from under it', () => {
-  const { body, run } = setup(false);
+  const { body, run } = setup();
   body.place({ x: 700, y: -4000, a: 0 });
   run(6);
   assert.ok(body.y > 0 && body.y < view.h, `it is at ${body.y}`);
