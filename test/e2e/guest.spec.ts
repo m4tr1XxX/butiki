@@ -166,7 +166,7 @@ test('it goes on to the next when the page takes away the one it hunts', async (
   await moth(page, /^Button/).press('Enter');
   await moth(page, /^Picture/).press('Enter');
   await page.locator('main > button').evaluate((el) => el.remove());
-  await expect(card(page)).toContainText('1 of 1 kind of bugs eaten', { timeout: 12_000 });
+  await expect(card(page)).toContainText('1 of 1 eaten', { timeout: 12_000 });
 });
 
 test('“Read more” does not tell the other site where you were', async ({ page, context, show, click }) => {

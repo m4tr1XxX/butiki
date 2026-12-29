@@ -154,8 +154,8 @@ export function hunt({ assets, axe, focus }: Options): Hunt {
     const rest = `Eat the other ${moths.length === 1 ? 'one' : moths.length}`;
     card.update({
       count: [
-        total && (eaten ? `${eaten} of ${kinds(total)} eaten` : `${kinds(total)} on this page`),
-        judge && `${judge} ${total ? 'more ' : ''}${judge === 1 ? 'place needs' : 'places need'} a person to judge`,
+        total && (eaten ? `${eaten} of ${total} eaten` : kinds(total)),
+        judge && `${judge} ${judge === 1 ? 'place needs' : 'places need'} a person to judge`,
       ].filter(Boolean).join('. '),
       eat: moths.length ? (moths.length === round ? all : rest) : waiting.length ? `Let out the next ${Math.min(waiting.length, ROUND)}` : '',
       copy: found.length > 0,

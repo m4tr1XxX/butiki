@@ -24,7 +24,7 @@ test('it comes out, hunts a moth and eats it', async ({ page, open, click }) => 
   await moth.press('Enter');
   await expect(moth).toBeVisible(); // it has to walk there first
   await expect(moth).toHaveCount(0, { timeout: 12_000 });
-  await expect(page.getByRole('region', { name: 'Butiki' })).toContainText('1 of 2 kinds of bugs eaten');
+  await expect(page.getByRole('region', { name: 'Butiki' })).toContainText('1 of 2 eaten');
 });
 
 test('it follows the cursor on any page', async ({ page, open, click }) => {
@@ -58,6 +58,43 @@ test('Hold still finishes the hunt at once', async ({ page, open, click }) => {
   await expect(moths(page)).toHaveCount(1, { timeout: 500 });
 });
 
+for (const [width, height] of [[1440, 813], [360, 640]]) {
+  test(`the card's buttons stand in tidy rows at ${width} by ${height}`, async ({ page, open, click }) => {
+    await page.setViewportSize({ width, height });
+    await open('app.html');
+    await click();
+    const shown = page.locator('butiki-app .buttons button:visible');
+    /** The main button has a row to itself, and the others share one evenly. */
+    const tidy = async (count: number) => {
+      await expect(shown).toHaveCount(count);
+      const row = (await page.locator('butiki-app .buttons').boundingBox())!;
+      const [main, ...others] = await shown.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+      expect(main.width).toBeCloseTo(row.width, 0);
+      for (const other of others) {
+        expect(other.top).toBe(others[0].top);
+        expect(other.width).toBeCloseTo(others[0].width, 0);
+      }
+      expect(others.at(-1)!.right).toBeCloseTo(row.x + row.width, 0);
+    };
+    await tidy(3);
+    await page.locator('main > button').evaluate((el) => el.remove());
+    await tidy(4); // now there is “Check again” too
+  });
+}
+
+test('“Hold still” shows whether it is on', async ({ page, open, click }) => {
+  await open('app.html');
+  await click();
+  const still = page.getByRole('button', { name: 'Hold still' });
+  const colour = () => still.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await expect(still).toBeVisible();
+  const off = await colour();
+  await still.click();
+  expect(await colour()).not.toBe(off);
+  await still.click();
+  expect(await colour()).toBe(off);
+});
+
 test.describe('less motion', () => {
   test('it sits at the edge, also after scrolling', async ({ page, open, click }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -81,7 +118,7 @@ test.describe('a browser that can’t draw with the graphics card', () => {
     await expect(moths(page)).toHaveCount(2);
     await expect.poll(async () => (await drawn(page)).count).toBeGreaterThan(3000);
     await moths(page).first().press('Enter');
-    await expect(page.getByRole('region', { name: 'Butiki' })).toContainText('1 of 2 kinds of bugs eaten');
+    await expect(page.getByRole('region', { name: 'Butiki' })).toContainText('1 of 2 eaten');
     await expect(page.getByRole('button', { name: 'Hold still' })).toBeHidden();
   });
 });

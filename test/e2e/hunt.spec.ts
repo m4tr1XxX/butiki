@@ -12,7 +12,7 @@ test('one moth for each cause, the worst six first', async ({ page, open, click 
   await open('odd.html');
   await click();
   await expect(moths(page)).toHaveCount(6);
-  await expect(card(page)).toContainText('11 kinds of bugs on this page');
+  await expect(card(page)).toContainText('11 kinds of bugs');
   await expect(moths(page).first()).toHaveAccessibleName(/with no (name|description)/);
 });
 
@@ -31,7 +31,7 @@ test('every round can be eaten, and then the page can be checked again', async (
   await button(page, 'Let it eat them all').click();
   await button(page, 'Let out the next 5').click({ timeout: 20_000 });
   await button(page, 'Let it eat them all').click();
-  await expect(card(page)).toContainText('11 of 11 kinds of bugs eaten', { timeout: 20_000 });
+  await expect(card(page)).toContainText('11 of 11 eaten', { timeout: 20_000 });
   await expect(button(page, 'Check again')).toBeVisible();
 });
 

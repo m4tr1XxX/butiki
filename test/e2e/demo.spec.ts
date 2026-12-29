@@ -12,7 +12,7 @@ test('the shop has five bugs, and axe-core is sure of each', async ({ page }) =>
   await expect(moths(page)).toHaveCount(5);
   const names = await moths(page).evaluateAll((all) => all.map((moth) => moth.ariaLabel!.split('.')[0]).sort());
   expect(names).toEqual(['Button with no name', 'Field with no label', 'Picture with no description', 'Too faint to read', 'Too small to tap']);
-  await expect(page.locator('butiki-app .count')).toContainText('5 kinds of bugs on this page');
+  await expect(page.locator('butiki-app .count')).toContainText('5 kinds of bugs');
 });
 
 test('it can be started again', async ({ page }) => {
