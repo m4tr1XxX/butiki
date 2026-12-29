@@ -1,11 +1,9 @@
+import { clamp, distance } from '../maths.ts';
 import type { Bug, Copy, Point } from '../types.ts';
 
 /** What the moth sits beside: an element, or only the words in it. */
 export type Mark = Element | Range;
 export type Place = { bug: Bug; copy: Copy; mark: Mark; push: number };
-
-const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
-const clamp = (value: number, least: number, most: number) => Math.min(most, Math.max(least, value));
 
 /** Where the mark is in the window, or null when there is nothing to see. */
 export function boxOf(mark: Mark): DOMRect | null {

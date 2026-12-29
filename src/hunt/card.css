@@ -61,6 +61,8 @@ pre { margin: 12px 0 0; font: 13px/1.55 ui-monospace, Menlo, Consolas, monospace
 del, ins { display: block; text-decoration: none; }
 del { color: #ff9fb0; }
 ins { color: #a8efcf; }
+del::before { content: 'Now: '; }
+ins::before { content: 'Fix: '; }
 
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .card button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 4px; background: #1b4a3b; color: inherit; font: inherit; cursor: pointer; }

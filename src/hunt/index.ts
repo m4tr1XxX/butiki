@@ -1,6 +1,7 @@
-import type { Bug, Hunt, Options } from '../types.ts';
+import { createButiki, type Butiki } from '../butiki/index.ts';
+import type { Box, Bug, Hunt, Options } from '../types.ts';
 import { createCard } from './card.ts';
-import { createMoth, moveMoth, type Moth } from './moth.ts';
+import { createMoth, drawMoth, moveMoth, type Moth } from './moth.ts';
 import { boxOf, inWindow, place } from './place.ts';
 import { createRepaint } from './repaint.ts';
 import { report } from './report.ts';
@@ -13,13 +14,18 @@ const ROUND = 6;
 const kinds = (n: number) => `${n} ${n === 1 ? 'kind' : 'kinds'} of bugs`;
 
 /** Checks the page, lets out a moth for each cause it finds, and sends the butiki after the ones that are clicked. */
-export function hunt({ axe }: Options): Hunt {
+export function hunt({ assets, axe, follow }: Options): Hunt {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const over = new AbortController();
   const scanner = createScanner(axe);
   const { repaint, restore } = createRepaint(scanner);
-  const card = createCard({ eat, copy, again: look, still: (on) => { still = on; }, close });
+  const card = createCard({ eat, copy, again: look, still: holdStill, close });
+  const ctx = card.canvas.getContext('2d')!;
 
+  let butiki: Butiki;
+  let wings: ImageBitmap;
+  let trunk: ImageBitmap;
+  let sits = calm; // it stays at the edge of the window, and the moths are eaten where they are
   let still = calm;
   let time = 0;
   let last = 0;
@@ -42,7 +48,49 @@ export function hunt({ axe }: Options): Hunt {
     clearTimeout(pause);
     restore();
     card.host.remove();
+    butiki?.close();
     return true;
+  }
+
+  const view = (): Box => ({ x: scrollX, y: scrollY, w: innerWidth, h: innerHeight });
+
+  function fit() {
+    const ratio = Math.min(devicePixelRatio, 2);
+    card.canvas.width = innerWidth * ratio;
+    card.canvas.height = innerHeight * ratio;
+    ctx.imageSmoothingQuality = 'high';
+    butiki.fit(view());
+  }
+
+  async function start() {
+    card.stay();
+    let gecko: ImageBitmap;
+    [gecko, wings, trunk] = await Promise.all([assets.gecko, assets.wings, assets.trunk].map((bytes) => createImageBitmap(new Blob([bytes], { type: 'image/webp' }))));
+    if (over.signal.aborted) return;
+    butiki = createButiki(ctx, assets.mesh, gecko, follow, swallow);
+    sits ||= !butiki.bends;
+    still = sits;
+    fit();
+    butiki.enter(view());
+
+    const listen = <Type extends keyof WindowEventMap>(type: Type, act: (event: WindowEventMap[Type]) => void) => addEventListener(type, act, { passive: true, capture: true, signal: over.signal });
+    listen('resize', fit);
+    listen('pointermove', (event) => {
+      if (event.target !== card.host) butiki.notice({ x: event.pageX, y: event.pageY }, time);
+    });
+    listen('pointerdown', (event) => {
+      const control = event.target instanceof Element && event.target.closest('butiki-app, a, button, input, select, textarea, label, summary, [role=button]');
+      if (!still && !control) butiki.grab({ x: event.pageX, y: event.pageY }, view());
+    });
+    requestAnimationFrame(frame);
+    look();
+  }
+
+  function holdStill(on: boolean) {
+    still = on;
+    if (!on || !prey) return;
+    butiki.leave();
+    swallow();
   }
 
   /** Checks the page from the start. */
@@ -52,6 +100,7 @@ export function hunt({ axe }: Options): Hunt {
     [found, waiting, moths, queue] = [[], [], [], []];
     clearTimeout(pause);
     [judge, eaten, lost, prey, shown] = [0, 0, false, null, null];
+    butiki.leave();
     card.tell({ title: 'Looking at this page…' });
     card.update({ count: '', eat: '', copy: false, again: false, still: false });
     // A huge page can take seconds to check, and nothing is painted meanwhile. So first be sure that the card is.
@@ -101,7 +150,7 @@ export function hunt({ axe }: Options): Hunt {
       eat: moths.length ? (moths.length === round ? all : rest) : waiting.length ? `Let out the next ${Math.min(waiting.length, ROUND)}` : '',
       copy: found.length > 0,
       again: lost || total === eaten,
-      still: !calm && found.length > 0,
+      still: !sits && found.length > 0,
     });
   }
 
@@ -129,7 +178,16 @@ export function hunt({ axe }: Options): Hunt {
     }
     prey = shown = moth;
     reveal(moth);
-    swallow();
+    if (still) swallow();
+    else {
+      butiki.hunt(moth);
+      setTimeout(aside, 600); // when the page has scrolled to it
+    }
+  }
+
+  /** The card never lies on the thing it talks about. */
+  function aside() {
+    if (shown) card.aside(boxOf(shown.mark));
   }
 
   function reveal(moth: Moth) {
@@ -145,9 +203,9 @@ export function hunt({ axe }: Options): Hunt {
     card.tell({ ...said, why: said.why + many, url: bug.url });
     eaten++;
     remove(prey!);
-    card.aside(boxOf(shown!.mark));
+    aside();
     clearTimeout(pause);
-    pause = setTimeout(next, 2200);
+    pause = setTimeout(next, still ? 2200 : 2600);
     const talk = shown;
     const note = await repaint(bug);
     if (shown === talk) card.note(note ?? 'Nothing was changed. This one is for whoever builds the page.');
@@ -158,7 +216,10 @@ export function hunt({ axe }: Options): Hunt {
     moth.button.remove();
     moths = moths.filter((other) => other !== moth);
     queue = queue.filter((other) => other !== moth);
-    if (prey === moth) prey = null;
+    if (prey === moth) {
+      prey = null;
+      butiki.leave();
+    }
     update();
     if (!focused) return;
     if (moths.length) moths[0].button.focus();
@@ -194,19 +255,36 @@ export function hunt({ axe }: Options): Hunt {
   function frame(now: number) {
     if (over.signal.aborted) return;
     const seconds = Math.min(0.033, (now - last) / 1000);
+    const window = view();
     last = now;
-    if (!still) time += seconds;
     card.stay();
+    if (sits) butiki.sit(window);
+    else if (!still) {
+      time += seconds;
+      butiki.step(seconds, time, window, moths.filter((moth) => moth.state === 'sitting'));
+    }
+    const grip = butiki.grip();
+    if (prey && grip) Object.assign(prey, { state: 'caught', x: grip.x, y: grip.y, grip });
     for (const moth of moths) {
-      if (moth.copy.el.isConnected) moveMoth(moth, seconds, time, still);
+      if (moth.state === 'caught' || moth.copy.el.isConnected) moveMoth(moth, seconds, time, still);
       else move(moth);
     }
     card.ring(shown && shown.copy.el.isConnected ? boxOf(shown.mark) : null);
+    draw(seconds, window);
     requestAnimationFrame(frame);
   }
 
-  card.stay();
-  look();
-  requestAnimationFrame(frame);
+  function draw(seconds: number, window: Box) {
+    const ratio = card.canvas.width / window.w;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, window.w, window.h);
+    ctx.translate(-window.x, -window.y);
+    const paint = (moth: Moth) => drawMoth(ctx, moth, wings, trunk, time, still, moth === prey);
+    moths.filter((moth) => moth.state !== 'flying').forEach(paint);
+    butiki.draw(still ? 0 : seconds, window);
+    moths.filter((moth) => moth.state === 'flying').forEach(paint);
+  }
+
+  start();
   return { close };
 }

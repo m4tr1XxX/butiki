@@ -18,6 +18,7 @@ export type Bug = { rule: string; impact: string; help: string; url: string; cop
 export type Words = { title: string; why: string; before: string; after: string };
 
 export type Point = { x: number; y: number };
+/** A point with a direction. */
 export type Placed = Point & { a: number };
 export type Box = { x: number; y: number; w: number; h: number };
 
