@@ -176,6 +176,6 @@ test('the page does not notice what happens in the card', async ({ page, open, c
   });
   await click();
   await button(page, 'Copy the list').press('Enter');
-  await button(page, 'Copied').click();
+  await button(page, 'Copied').click({ timeout: 2000 });
   await expect(page).toHaveTitle('');
 });

@@ -17,6 +17,7 @@ export function createMind(body: Body, follow: boolean, swallowed: () => void) {
   let going = false;
   let burst = 0; // a gecko runs in short bursts
   let rest = 0;
+  let climbs = false; // it has come to the edge of the window
   let prey: Point | null = null;
   let from: Placed = { x: 0, y: 0, a: 0 }; // where the lunge began
   let bitten = 0; // which way the head pointed when it bit
@@ -34,12 +35,16 @@ export function createMind(body: Body, follow: boolean, swallowed: () => void) {
     return { x: view.x + view.w * 0.4, y: view.y + view.h * 0.45, keep: 30 * scale, slack: 120 * scale };
   }
 
-  /** On a page someone is reading, it rests at the nearest side of the window with its head up. */
+  /** On a page someone is reading, it rests at the nearest side of the window, lying along the edge. */
   function resting(view: Box): Goal {
-    const inset = 44 * body.scale;
-    const x = body.x < view.x + view.w / 2 ? view.x + inset : view.x + view.w - inset;
-    const y = clamp(body.y, view.y + view.h * 0.2, view.y + view.h * 0.3);
-    return { x, y, keep: 12 * body.scale, slack: 20 * body.scale, face: -Math.PI / 2 };
+    const { scale } = body;
+    const x = body.x < view.x + view.w / 2 ? view.x + 44 * scale : view.x + view.w - 44 * scale;
+    // It comes to the edge lower down and climbs from there, so its body is behind it and not across the page.
+    const off = Math.abs(body.x - x);
+    if (off < 15 * scale) climbs = true;
+    if (off > 60 * scale) climbs = false;
+    const y = view.y + view.h * 0.2 + (climbs ? 0 : 230 * scale);
+    return { x, y, keep: 12 * scale, slack: 20 * scale, face: Math.sin(body.a) > 0 ? Math.PI / 2 : -Math.PI / 2 };
   }
 
   /** Bites, and holds on: a house gecko has no long tongue to shoot. */
@@ -124,7 +129,7 @@ export function createMind(body: Body, follow: boolean, swallowed: () => void) {
           }
         }
         if (to.face !== undefined && !going) {
-          // At rest: the body turns head up, and only the head follows the cursor.
+          // At rest: straight up or down, and only the head follows the cursor.
           const straight = wrap(to.face - body.a);
           if (Math.abs(straight) > 0.05) body.a += clamp(straight, -1, 1) * seconds * 4.5;
           watch = time - cursor.at < 5 ? wrap(angle(body, cursor) - body.a) : 0;
@@ -174,7 +179,7 @@ export function createMind(body: Body, follow: boolean, swallowed: () => void) {
 
     /** Straight to its resting place, for people who asked for less motion. */
     sit(view: Box) {
-      body.x = view.x + view.w; // the right side: most pages have their menu on the left
+      body.x = view.x + view.w - 44 * body.scale; // the right side: most pages have their menu on the left
       const { x, y } = resting(view);
       body.place({ x, y, a: -Math.PI / 2 });
     },

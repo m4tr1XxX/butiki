@@ -34,8 +34,8 @@ export function createSkin(mesh: Mesh, picture: ImageBitmap, body: Body) {
     return wide;
   }
 
-  /** Bends the net to these nodes and lays it on the page with one soft shadow. */
-  function lay(gl: WebGL2RenderingContext, ctx: CanvasRenderingContext2D, view: Box, nodes: Placed[], first: number) {
+  /** Bends the net to these nodes and lays it on the page. */
+  function lay(gl: WebGL2RenderingContext, ctx: CanvasRenderingContext2D, view: Box, nodes: Placed[], first: number, shadow: boolean) {
     const { scale } = body;
     const ratio = ctx.canvas.width / view.w;
     const size = Math.round(BIG * 2 * scale * ratio);
@@ -81,7 +81,7 @@ export function createSkin(mesh: Mesh, picture: ImageBitmap, body: Body) {
     gl.drawElements(gl.TRIANGLES, triangles.length - (first ? tailFrom : 0), gl.UNSIGNED_SHORT, first ? tailFrom * 2 : 0);
     ctx.save();
     ctx.resetTransform();
-    shade(ctx, scale * ratio);
+    if (shadow) shade(ctx, scale * ratio);
     ctx.drawImage(gl.canvas, left, top);
     ctx.restore();
   }
@@ -99,13 +99,13 @@ export function createSkin(mesh: Mesh, picture: ImageBitmap, body: Body) {
 
   return {
     bends: gl !== null,
-    draw(ctx: CanvasRenderingContext2D, view: Box) {
-      if (gl && !gl.isContextLost()) lay(gl, ctx, view, body.nodes, 0);
+    draw(ctx: CanvasRenderingContext2D, view: Box, shadow = true) {
+      if (gl && !gl.isContextLost()) lay(gl, ctx, view, body.nodes, 0, shadow);
       else flat(ctx);
     },
     /** Only a tail that came off. */
     drawTail(ctx: CanvasRenderingContext2D, view: Box, nodes: Placed[]) {
-      if (gl) lay(gl, ctx, view, nodes, TAIL);
+      if (gl) lay(gl, ctx, view, nodes, TAIL, true);
     },
     /** A browser keeps only a few of these open at a time, and the page may need them. */
     close: () => gl?.getExtension('WEBGL_lose_context')?.loseContext(),

@@ -1,61 +1,176 @@
-// Turns the pictures in art/ into what the page loads: small WebP files, and gecko.json, a mesh whose points know which bones move them.
-// Run: node rig.mjs
-import { createRequire } from 'node:module';
-import { writeFileSync, statSync } from 'node:fs';
-import assert from 'node:assert';
-const sharp = createRequire(new URL('../../package.json', import.meta.url))('sharp'), here = (f) => new URL(f, import.meta.url).pathname;
-const read = async (f) => { const { data, info } = await sharp(here(f)).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); for (let i = 3; i < data.length; i += 4) data[i] = data[i] < 10 ? 0 : Math.min(255, data[i] * 1.012); return { data, w: info.width, h: info.height }; };
-const save = async ({ data, w, h }, box, wide, f, quality = 84) => { await sharp(data, { raw: { width: w, height: h, channels: 4 } }).extract(box).resize(wide).webp({ quality, alphaQuality: 95 }).toFile(here(f)); console.log(f, (statSync(here(f)).size / 1024).toFixed(0), 'KB'); };
+// Turns the original pictures into what the extension loads: small WebP files, and gecko.json,
+// a net of triangles whose points know which bones move them.
+// Run: npm run pictures
+import sharp from 'sharp';
+import assert from 'node:assert/strict';
+import { statSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-/* ---------- gecko: joints, and the cut across each joint, in picture pixels ---------- */
+const path = (file) => fileURLToPath(new URL(file, import.meta.url));
+const size = (file) => console.log(file, `${(statSync(path(file)).size / 1024).toFixed(0)} KB`);
+
+/** The pixels of a picture. Its nearly empty pixels become empty, and its nearly solid ones solid. */
+async function read(file) {
+  const { data, info } = await sharp(path(file)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let i = 3; i < data.length; i += 4) data[i] = data[i] < 10 ? 0 : Math.min(255, data[i] * 1.012);
+  return { data, w: info.width, h: info.height };
+}
+
+async function save({ data, w, h }, file, width, box = { left: 0, top: 0, width: w, height: h }) {
+  await sharp(data, { raw: { width: w, height: h, channels: 4 } }).extract(box).resize(width).webp({ quality: 84, alphaQuality: 95 }).toFile(path(file));
+  size(file);
+}
+
+/* ---------- The gecko ---------- */
+
+// All in pixels of gecko.png. Each leg has a hip, a knee and a foot, and a line across each of these joints: x1, y1, x2, y2.
 const LEGS = [
   { joints: [[462, 322], [368, 342], [322, 267]], cuts: [[444, 280, 438, 368], [382, 310, 356, 370], [304, 290, 352, 260]], palm: [318, 248] },
   { joints: [[566, 322], [660, 344], [702, 270]], cuts: [[584, 280, 591, 370], [646, 313, 669, 376], [670, 268, 726, 294]], palm: [706, 248] },
   { joints: [[478, 815], [395, 760], [328, 784]], cuts: [[450, 750, 464, 880], [390, 794, 396, 722], [354, 752, 337, 824]], palm: [316, 770] },
   { joints: [[556, 815], [627, 762], [700, 788]], cuts: [[582, 750, 568, 880], [638, 798, 630, 725], [676, 754, 694, 828]], palm: [708, 772] },
 ];
-const g = await read('art/gecko.png'), { w, h } = g, CELL = 12, TOP = 9, END = 1520, MID = 513;
-const solid = new Uint8Array(w * h), part = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) solid[i] = g.data[i * 4 + 3] > 100 ? 1 : 0;
-const wall = new Uint8Array(w * h); for (const { cuts } of LEGS) for (const [a, b, c, d] of cuts) for (let t = 0; t <= 1; t += 0.002) for (const o of [0, 1]) wall[Math.round(b + (d - b) * t) * w + Math.round(a + (c - a) * t) + o] = 1;
-const spread = (seeds, ok) => { const q = [...seeds]; for (let k = 0; k < q.length; k++) for (const o of [1, -1, w, -w]) { const n = q[k] + o; if (n >= 0 && n < w * h && !part[n] && ok(n)) { part[n] = part[q[k]]; q.push(n); } } return q; };
-const seed = ([x, y], id) => { const i = Math.round(y) * w + Math.round(x); assert(solid[i] && !wall[i] && !part[i], `seed ${id} at ${x},${y}`); part[i] = id; return i; };
-const half = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; // part: 1 body, then 2 to 4 for the first leg, 5 to 7 for the second...
-let all = spread([seed([MID, 500], 1)], (n) => solid[n] && !wall[n]);
-LEGS.forEach(({ joints: [a, b, c], palm }, l) => { for (const [p, k] of [[half(a, b), 0], [half(b, c), 1], [palm, 2]]) all = all.concat(spread([seed(p, 2 + l * 3 + k)], (n) => solid[n] && !wall[n])); });
-spread(all, () => true); // the empty space belongs to the nearest part
+const [MID, TOP, END] = [513, 9, 1520]; // the line down its back, its nose, and the tip of its tail
+const TAIL = TOP + ((END - TOP) * 19) / 33; // where the tail comes off: node 19 of 33, as in src/butiki/body.ts
+const CELL = 12; // the size of one square of the net
+const BLEND = [26, 22, 15]; // how far from a hip, a knee and a foot the skin follows both bones
 
-const near = (x, y, [a, b, c, d]) => { const t = Math.min(1, Math.max(0, ((x - a) * (c - a) + (y - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2))); return Math.hypot(x - a - (c - a) * t, y - b - (d - b) * t); };
-const share = (d, r) => { const t = Math.min(1, d / r); return 0.5 * (1 - t * t * (3 - 2 * t)); }; // half and half on the joint, nothing at r
-const points = [], at = new Map(), legs = [], trunk = [], R = [26, 22, 15];
-const point = (cx, cy) => {
-  const key = cy * 999 + cx; if (at.has(key)) return at.get(key);
-  const x = Math.min(w - 1, cx * CELL), y = Math.min(h - 1, cy * CELL), id = part[y * w + x], bones = {};
-  const d = (l, k) => share(near(x, y, LEGS[l].cuts[k]), R[k]);
-  if (id === 1) { const l = [0, 1, 2, 3].sort((a, b) => d(b, 0) - d(a, 0))[0], s = d(l, 0); bones[-1] = 1 - s; if (s) bones[l * 3] = s; }
-  else { const l = Math.floor((id - 2) / 3), k = (id - 2) % 3, up = d(l, k), low = k < 2 ? d(l, k + 1) : 0; bones[l * 3 + k] = 1 - up - low; if (up) bones[k ? l * 3 + k - 1 : -1] = up; if (low) bones[l * 3 + k + 1] = low; }
-  points.push([x, y, Object.entries(bones).map(([b, s]) => [+b, +s.toFixed(3)])]); at.set(key, points.length - 1); points.at(-1).id = id; return points.length - 1;
-};
-const joined = (a, b) => a === b || (Math.min(a, b) === 1 && (Math.max(a, b) - 2) % 3 === 0) || (a > 1 && b > 1 && Math.floor((a - 2) / 3) === Math.floor((b - 2) / 3) && Math.abs(a - b) === 1);
-for (let cy = 0; cy * CELL < h; cy++) for (let cx = 0; cx * CELL < w; cx++) {
-  let any = false; for (let y = cy * CELL - 1; y <= (cy + 1) * CELL + 1 && !any; y++) for (let x = cx * CELL - 1; x <= (cx + 1) * CELL + 1; x++) if (g.data[(y * w + x) * 4 + 3] > 0) { any = true; break; }
-  if (!any) continue;
-  const q = [point(cx, cy), point(cx + 1, cy), point(cx, cy + 1), point(cx + 1, cy + 1)], id = q.map((i) => points[i].id);
-  if (!id.every((a) => id.every((b) => joined(a, b)))) { console.log('left out a cell between two parts at', cx * CELL, cy * CELL); continue; }
-  (id.some((i) => i > 1) ? legs : trunk).push(q[0], q[1], q[2], q[1], q[3], q[2]);
+const gecko = await read('gecko.png');
+const { w, h } = gecko;
+
+// 1. Which part each pixel belongs to: 1 is the body, 2 to 4 are the first leg from hip to foot, 5 to 7 the second, and so on.
+// Every part grows from one point inside it until it meets a cut or the edge of the picture.
+const solid = Array.from({ length: w * h }, (_, i) => gecko.data[i * 4 + 3] > 100);
+const wall = new Uint8Array(w * h);
+for (const [x1, y1, x2, y2] of LEGS.flatMap((leg) => leg.cuts)) {
+  for (let t = 0; t <= 1; t += 0.002) {
+    const i = Math.round(y1 + (y2 - y1) * t) * w + Math.round(x1 + (x2 - x1) * t);
+    wall[i] = wall[i + 1] = 1;
+  }
 }
-for (const [, , b] of points) assert(Math.abs(b.reduce((s, [, v]) => s + v, 0) - 1) < 0.01);
-const tail = trunk.findIndex((i, k) => k % 3 === 0 && points[i][1] >= 876); // rows run from nose to tail, so the tail is the end of the list
-writeFileSync(here('gecko.json'), JSON.stringify({ w, h, mid: MID, top: TOP, end: END, joints: LEGS.map((l) => l.joints), points: points.map(([x, y, b]) => [x, y, b]), legs, trunk, tail }));
-console.log('gecko.json', (statSync(here('gecko.json')).size / 1024).toFixed(0), 'KB,', points.length, 'points,', (legs.length + trunk.length) / 3, 'triangles');
-await save(g, { left: 0, top: 0, width: w, height: h }, 720, 'gecko.webp');
+const part = new Uint8Array(w * h);
+function grow(from, allowed) {
+  const pixels = [...from];
+  for (const pixel of pixels) {
+    for (const next of [pixel + 1, pixel - 1, pixel + w, pixel - w]) {
+      if (next < 0 || next >= w * h || part[next] || !allowed(next)) continue;
+      part[next] = part[pixel];
+      pixels.push(next);
+    }
+  }
+  return pixels;
+}
+function plant([x, y], id) {
+  const i = Math.round(y) * w + Math.round(x);
+  assert(solid[i] && !wall[i] && !part[i], `part ${id} can't start at ${x}, ${y}`);
+  part[i] = id;
+  return grow([i], (pixel) => solid[pixel] && !wall[pixel]);
+}
+const between = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const grown = plant([MID, 500], 1);
+LEGS.forEach(({ joints: [hip, knee, foot], palm }, leg) => {
+  [between(hip, knee), between(knee, foot), palm].forEach((start, bone) => {
+    for (const pixel of plant(start, 2 + leg * 3 + bone)) grown.push(pixel);
+  });
+});
+grow(grown, () => true); // empty pixels belong to the nearest part
 
-/* ---------- moth: the wings flap, the body does not ---------- */
-const m = await read('art/moth.png'), side = [[372, 170], [480, 312], [560, 402], [572, 440], [552, 500], [536, 560], [546, 620], [568, 662], [572, 760], [580, 900], [600, 1080], [618, 1225]], M = 627;
-const ring = [...side, ...side.map(([x, y]) => [2 * M - x, y]).reverse()].map((p) => p.join(',')).join(' ');
-const mask = async (inner, blur) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${m.w}" height="${m.h}"><rect width="100%" height="100%"/>${inner}</svg>`)).blur(blur).extractChannel(0).raw().toBuffer();
-const keep = await mask(`<polygon points="${ring}" fill="#fff"/>`, 5), drop = await mask(`<path d="M350 150 480 316 560 402 572 440H682L694 402 774 316 904 150Z M560 700H694L654 1230H600Z" fill="#fff"/>`, 1);
-const layer = (f) => { const data = Buffer.from(m.data); for (let i = 0; i < f.length; i++) data[i * 4 + 3] = data[i * 4 + 3] * f[i] / 255; return { ...m, data }; }, square = { left: 0, top: 0, width: m.w, height: m.h };
-await save(layer(keep), square, 280, 'moth-body.webp'); await save(layer(drop.map((v) => 255 - v)), square, 280, 'moth-wings.webp');
+// 2. The points of the net. A point near a joint is shared by the bones on both sides, so the skin bends there and does not tear.
+const points = [];
+const parts = []; // the part each point is in
+const made = new Map();
+function distanceTo([x1, y1, x2, y2], x, y) {
+  const t = Math.min(1, Math.max(0, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2)));
+  return Math.hypot(x - x1 - (x2 - x1) * t, y - y1 - (y2 - y1) * t);
+}
+/** The share of the bone across this joint: a half on the joint itself, and nothing where the blend ends. */
+function share(leg, joint, x, y) {
+  const t = Math.min(1, distanceTo(LEGS[leg].cuts[joint], x, y) / BLEND[joint]);
+  return 0.5 * (1 - t * t * (3 - 2 * t));
+}
+function pointAt(column, row) {
+  const key = `${column} ${row}`;
+  if (made.has(key)) return made.get(key);
+  const [x, y] = [Math.min(w - 1, column * CELL), Math.min(h - 1, row * CELL)];
+  const id = part[y * w + x];
+  const bones = new Map(); // bone: share. Bones are numbered 0 to 11, three for each leg. The spine is -1
+  if (id === 1) {
+    const [leg] = [0, 1, 2, 3].sort((a, b) => share(b, 0, x, y) - share(a, 0, x, y));
+    const own = share(leg, 0, x, y);
+    if (own) bones.set(leg * 3, own);
+    bones.set(-1, 1 - own);
+  } else {
+    const [leg, bone] = [Math.floor((id - 2) / 3), (id - 2) % 3];
+    const up = share(leg, bone, x, y);
+    const down = bone < 2 ? share(leg, bone + 1, x, y) : 0;
+    if (up) bones.set(bone ? leg * 3 + bone - 1 : -1, up);
+    if (down) bones.set(leg * 3 + bone + 1, down);
+    bones.set(leg * 3 + bone, 1 - up - down);
+  }
+  made.set(key, points.length);
+  points.push([x, y, [...bones].map(([bone, part]) => [bone, +part.toFixed(3)])]);
+  parts.push(id);
+  return points.length - 1;
+}
 
-/* ---------- lamp ---------- */
-await save(await read('art/capiz.png'), { left: 66, top: 226, width: 1124, height: 856 }, 560, 'capiz.webp');
+// 3. The triangles: two for every square of the net that has something in it.
+const legOf = (id) => Math.floor((id - 2) / 3);
+/** Whether two parts are joined to each other: the body to a thigh, or two bones next to each other in one leg. */
+function joined(a, b) {
+  if (a === b) return true;
+  const [low, high] = [Math.min(a, b), Math.max(a, b)];
+  return low === 1 ? (high - 2) % 3 === 0 : legOf(low) === legOf(high) && high - low === 1;
+}
+function hasPixels(column, row) {
+  for (let y = Math.max(0, row * CELL - 1); y <= Math.min(h - 1, (row + 1) * CELL + 1); y++) {
+    for (let x = Math.max(0, column * CELL - 1); x <= Math.min(w - 1, (column + 1) * CELL + 1); x++) {
+      if (gecko.data[(y * w + x) * 4 + 3] > 0) return true;
+    }
+  }
+  return false;
+}
+const legs = [];
+const trunk = [];
+for (let row = 0; row * CELL < h; row++) {
+  for (let column = 0; column * CELL < w; column++) {
+    if (!hasPixels(column, row)) continue;
+    const [a, b, c, d] = [pointAt(column, row), pointAt(column + 1, row), pointAt(column, row + 1), pointAt(column + 1, row + 1)];
+    const ids = [a, b, c, d].map((point) => parts[point]);
+    if (!ids.every((one) => ids.every((other) => joined(one, other)))) {
+      console.log(`left out the square at ${column * CELL}, ${row * CELL}: it lies between two parts that don't touch`);
+      continue;
+    }
+    (ids.some((id) => id > 1) ? legs : trunk).push(a, b, c, b, d, c);
+  }
+}
+// The rows run from the nose to the tail, so the tail is the end of the list. This is where it begins.
+const tail = trunk.findIndex((point, i) => i % 3 === 0 && points[point][1] >= TAIL);
+
+writeFileSync(path('gecko.json'), JSON.stringify({ w, h, mid: MID, top: TOP, end: END, joints: LEGS.map((leg) => leg.joints), points, legs, trunk, tail }));
+size('gecko.json');
+console.log(`${points.length} points, ${(legs.length + trunk.length) / 3} triangles`);
+await save(gecko, 'gecko.webp', 720);
+
+/* ---------- The moth: the wings flap, the body does not, so they are two pictures ---------- */
+
+const moth = await read('moth.png');
+const MIDDLE = 627;
+const BODY = [[372, 170], [480, 312], [560, 402], [572, 440], [552, 500], [536, 560], [546, 620], [568, 662], [572, 760], [580, 900], [600, 1080], [618, 1225]]; // its left side, with a feeler
+const outline = [...BODY, ...BODY.map(([x, y]) => [2 * MIDDLE - x, y]).reverse()].join(' ');
+
+/** A black and white picture the size of the moth, as one number for each pixel. */
+const mask = (shape, blur) =>
+  sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${moth.w}" height="${moth.h}"><rect width="100%" height="100%"/>${shape}</svg>`)).blur(blur).extractChannel(0).raw().toBuffer();
+function cutOut(keep) {
+  const data = Buffer.from(moth.data);
+  keep.forEach((share, i) => { data[i * 4 + 3] = (data[i * 4 + 3] * share) / 255; });
+  return { ...moth, data };
+}
+const body = await mask(`<polygon points="${outline}" fill="#fff"/>`, 5);
+const notWings = await mask('<path d="M350 150 480 316 560 402 572 440H682L694 402 774 316 904 150Z M560 700H694L654 1230H600Z" fill="#fff"/>', 1);
+await save(cutOut(body), 'moth-body.webp', 280);
+await save(cutOut(notWings.map((share) => 255 - share)), 'moth-wings.webp', 280);
+
+/* ---------- The lamp on the demo page ---------- */
+
+await save(await read('capiz.png'), '../demo/capiz.webp', 560, { left: 66, top: 226, width: 1124, height: 856 });

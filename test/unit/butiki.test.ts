@@ -60,10 +60,13 @@ test('a foot that stands on the page does not slide', () => {
 
 test('on other people’s pages it rests at the edge, and only its head follows the cursor', () => {
   const { body, run, look } = setup(false);
+  body.place({ x: 720, y: -75, a: Math.PI / 2 }); // it comes in from above
   look({ x: 720, y: 600 });
   run(12);
   assert.ok(Math.min(body.x, view.w - body.x) < 80, `it rests at ${body.x}`);
   const { x, y } = body;
+  const inward = Math.max(...body.nodes.map((node) => Math.abs(node.x - x)));
+  assert.ok(inward < 50 * body.scale, `it lies along the edge, but its body reaches ${inward} into the page`);
   run(3, () => look({ x: 720, y: 400 }));
   assert.ok(distance(body, { x, y }) < 1, 'it stays where it is');
   assert.ok(Math.abs(body.look) > 0.3, 'its head turned');

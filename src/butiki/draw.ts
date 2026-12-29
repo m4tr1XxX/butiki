@@ -67,6 +67,14 @@ export function createPainter(ctx: CanvasRenderingContext2D, body: Body, skin: R
     tongue(curve(mouth, { x: mouth.x + bow.x, y: mouth.y + bow.y }, { x: mouth.x + tip.x, y: mouth.y + tip.y }), 0, 1, 2.9);
   }
 
+  /** Over the eye, from front to back. Drawn twice: from its root, which stays under the lip, and from half way, where it lies on the eye. */
+  function lickEye(from: number) {
+    const way = 1 - body.lick;
+    const { side } = body;
+    const wipe = curve(body.on(0.9, 4 * side), body.on(0.9 + way * 0.7, 17 * side), body.on(1.9 + way * 1.1, 8 * side));
+    if (out(way) > from) tongue(wipe, from, Math.max(0.05, out(way)), 3.5);
+  }
+
   /** It lies on the page after it came off, and twitches less and less. */
   function drawDropped(seconds: number, view: Box) {
     if (!dropped) return;
@@ -91,18 +99,13 @@ export function createPainter(ctx: CanvasRenderingContext2D, body: Body, skin: R
 
     draw(seconds: number, view: Box) {
       drawDropped(seconds, view);
-      if (body.lips > 0) lickLips();
-      if (body.lick <= 0) {
-        skin.draw(ctx, view);
-        return;
-      }
-      // Over the eye, from front to back. The root of the tongue stays under the lip, and its end lies on the eye.
-      const way = 1 - body.lick;
-      const { side } = body;
-      const wipe = curve(body.on(0.9, 4 * side), body.on(0.9 + way * 0.7, 17 * side), body.on(1.9 + way * 1.1, 8 * side));
-      tongue(wipe, 0, Math.max(0.05, out(way)), 3.5);
       skin.draw(ctx, view);
-      if (out(way) > 0.5) tongue(wipe, 0.5, out(way), 3.5);
+      if (body.lick <= 0 && body.lips <= 0) return;
+      // The tongue comes out from under the lip. So it goes on top, and then the head once more, without its shadow.
+      if (body.lips > 0) lickLips();
+      if (body.lick > 0) lickEye(0);
+      skin.draw(ctx, view, false);
+      if (body.lick > 0) lickEye(0.5);
     },
   };
 }

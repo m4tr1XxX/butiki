@@ -63,6 +63,7 @@ export function hunt({ assets, axe, follow }: Options): Hunt {
   }
 
   async function start() {
+    looking();
     card.stay();
     let gecko: ImageBitmap;
     [gecko, wings, trunk] = await Promise.all([assets.gecko, assets.wings, assets.trunk].map((bytes) => createImageBitmap(new Blob([bytes], { type: 'image/webp' }))));
@@ -93,6 +94,11 @@ export function hunt({ assets, axe, follow }: Options): Hunt {
     swallow();
   }
 
+  function looking() {
+    card.tell({ title: 'Looking at this page…' });
+    card.update({ count: '', eat: '', copy: false, again: false, still: false });
+  }
+
   /** Checks the page from the start. */
   async function look() {
     restore();
@@ -101,8 +107,7 @@ export function hunt({ assets, axe, follow }: Options): Hunt {
     clearTimeout(pause);
     [judge, eaten, lost, prey, shown] = [0, 0, false, null, null];
     butiki.leave();
-    card.tell({ title: 'Looking at this page…' });
-    card.update({ count: '', eat: '', copy: false, again: false, still: false });
+    looking();
     // A huge page can take seconds to check, and nothing is painted meanwhile. So first be sure that the card is.
     await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
     try {
