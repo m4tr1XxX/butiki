@@ -15,14 +15,24 @@ It works from the keyboard. With reduced motion switched on, the butiki sits sti
 
 ## Try it
 
-You need Chrome 120 or newer, and Node 22.
+You need Chrome 120 or newer, on a computer.
+
+1. Download [butiki.zip](https://github.com/m4tr1XxX/butiki/releases/latest/download/butiki.zip) and unzip it. Keep the folder: Chrome loads Butiki from there.
+2. Open `chrome://extensions` and switch on **Developer mode**, at the top right.
+3. Click **Load unpacked** and choose the unzipped folder.
+4. Open any website, click the puzzle piece in Chrome's toolbar, and choose **Butiki**.
+5. Click a moth. To send the butiki home, click its icon again.
+
+### Build it yourself
+
+You need Node 22.
 
 ```sh
 npm ci
 npm run build
 ```
 
-Open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and choose the folder `dist/extension`. Or open `dist/demo/index.html`: a made-up lamp shop with five bugs in it.
+Then load the folder `dist/extension` as in steps 2 and 3. Or open `dist/demo/index.html`: a made-up lamp shop with five bugs in it.
 
 ## What it can't do
 
