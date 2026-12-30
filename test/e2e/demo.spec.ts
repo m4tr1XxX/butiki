@@ -135,4 +135,8 @@ test('the text grows with the size someone set in the browser', async ({ page })
     await page.goto('http://demo.test/index.html');
     await expect(page.getByText('Lamps for small rooms')).toHaveCSS('font-size', '52px');
     await expect(page.getByRole('button', { name: 'Start again' })).toHaveCSS('font-size', '32px');
+    // Also on a small phone it all stays in the window.
+    await page.setViewportSize({ width: 360, height: 640 });
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width).toBe(360);
 });

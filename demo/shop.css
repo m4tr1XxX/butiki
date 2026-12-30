@@ -269,7 +269,8 @@ form button {
         flex-basis: 100%;
     }
     nav {
-        gap: 18px;
+        flex-wrap: wrap;
+        gap: 0 18px;
         padding: 8px 0;
     }
     .lamps {
@@ -301,7 +302,8 @@ form button {
         top: 10px;
         gap: 0 8px;
         padding: 6px 6px 6px 10px;
-        font-size: 1rem;
+        /* Three tags side by side have no room to grow much. */
+        font-size: min(1rem, 5vw);
         translate: -50% 0;
     }
     h1 {
