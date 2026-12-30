@@ -40,7 +40,8 @@ export function createRepainter(scanner: Scanner): Repainter {
 
     return {
         async repaint({ copies }) {
-            const color = readable(copies[0].measured);
+            const [{ measured }] = copies;
+            const color = readable(measured);
             // An editor could save our colour with the text someone writes in it.
             const elements = copies
                 .map(({ element }) => element as HTMLElement)
@@ -58,7 +59,8 @@ export function createRepainter(scanner: Scanner): Repainter {
                     ? `${left} of ${elements.length} still too faint`
                     : 'easy to read now';
                 return `Changed on your screen only. Checked again: ${result}.`;
-            } catch {
+            } catch (error) {
+                console.error('Butiki could not check its new colour.', error);
                 return 'Changed on your screen only. It could not be checked again.';
             }
         },

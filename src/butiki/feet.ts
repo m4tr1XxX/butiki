@@ -1,6 +1,8 @@
+/* CONSTANTS */
+import { FOOT, SPINE } from './constants.ts';
+
 /* UTILS */
 import { distance, lerp, smooth, toward, wrap } from '../maths.ts';
-import { FOOT, SPINE } from './constants.ts';
 
 /* TYPES */
 import type { Foot, Mesh, Placed } from '../types/index.ts';
@@ -14,20 +16,18 @@ export function unitsIn(mesh: Mesh) {
 /** The four feet as they are in the picture: front left, front right, back left, back right. */
 export function createFeet(mesh: Mesh): Foot[] {
     const unit = unitsIn(mesh);
-    const lengthOf = (from: number[], to: number[]) =>
-        Math.hypot(to[0] - from[0], to[1] - from[1]) * unit;
-    return mesh.joints.map(([hip, knee, foot], index) => ({
+    return mesh.joints.map(([[hip_x, hip_y], [knee_x, knee_y], [foot_x, foot_y]], index) => ({
         x: 0,
         y: 0,
         angle: 0,
         is_front: index < FOOT.FRONT,
         pair: index === 0 || index === mesh.joints.length - 1 ? 0 : 1,
-        node: ((hip[1] - mesh.top) * unit) / SPINE.GAP,
-        hip: (hip[0] - mesh.middle) * unit,
-        upper: lengthOf(hip, knee),
-        lower: lengthOf(knee, foot),
-        out: (foot[0] - mesh.middle) * unit,
-        ahead: (hip[1] - foot[1]) * unit,
+        node: ((hip_y - mesh.top) * unit) / SPINE.GAP,
+        hip: (hip_x - mesh.middle) * unit,
+        upper: Math.hypot(knee_x - hip_x, knee_y - hip_y) * unit,
+        lower: Math.hypot(foot_x - knee_x, foot_y - knee_y) * unit,
+        out: (foot_x - mesh.middle) * unit,
+        ahead: (hip_y - foot_y) * unit,
         step: 1,
         lift: 0,
         pace: 0,

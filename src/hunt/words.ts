@@ -13,7 +13,7 @@ function shorten(value: string) {
     if (line.length <= VALUE.LONGEST) {
         return line;
     }
-    const quote = line.match(/^["']/)?.[0] ?? '';
+    const [quote] = line.match(/^["']/) ?? [''];
     return `${line.slice(0, VALUE.CUT)}…${quote}`;
 }
 
@@ -26,10 +26,11 @@ function openingTag(html: string) {
     if (!tag) {
         return '<element>';
     }
-    const attributes = [...tag[2].matchAll(/([\w:-]+)(?:=("[^"]*"|'[^']*'|[^\s"']+))?/g)]
+    const [, kind, inside] = tag;
+    const attributes = [...inside.matchAll(/([\w:-]+)(?:=("[^"]*"|'[^']*'|[^\s"']+))?/g)]
         .filter(([, name]) => USEFUL.test(name))
         .map(([, name, value]) => (value ? ` ${name}=${shorten(value)}` : ` ${name}`));
-    return `<${tag[1]}${attributes.join('')}>`;
+    return `<${kind}${attributes.join('')}>`;
 }
 
 function add(tag: string, attribute: string) {
@@ -56,7 +57,7 @@ function unlabelled(title: string, why: string, label: string): Rule {
         title,
         why,
         code: (tag) => {
-            const id = tag.match(/ id=("[^"]+"|'[^']+'|[^\s"'>]+)/)?.[1];
+            const [, id] = tag.match(/ id=("[^"]+"|'[^']+'|[^\s"'>]+)/) ?? [];
             const field = id ? tag : add(tag, 'id="name"');
             return [tag, `<label for=${id ?? '"name"'}>${label}</label>\n${field}`];
         },

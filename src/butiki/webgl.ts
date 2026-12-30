@@ -11,6 +11,9 @@ const FRAGMENT = `
     varying vec2 v;
     void main() { gl_FragColor = texture2D(skin, v, -.6); }`;
 
+/** Every point has an x and a y. */
+const NUMBERS_EACH = 2;
+
 type Numbers = Float32Array<ArrayBuffer>;
 
 function createProgram(gl: WebGL2RenderingContext) {
@@ -54,7 +57,7 @@ export function createGl(
         gl.bufferData(gl.ARRAY_BUFFER, data, use);
         const at = gl.getAttribLocation(program, name);
         gl.enableVertexAttribArray(at);
-        gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribPointer(at, NUMBERS_EACH, gl.FLOAT, false, 0, 0);
     };
     const places = mesh.points.flatMap(([x, y]) => [x / mesh.width, y / mesh.height]);
     feed('at', new Float32Array(places), gl.STATIC_DRAW);

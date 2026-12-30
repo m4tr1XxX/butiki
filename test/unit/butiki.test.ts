@@ -2,9 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
+/* CONSTANTS */
+import { BEND, SPINE } from '../../src/butiki/constants.ts';
+
 /* UTILS */
 import { Body } from '../../src/butiki/body.ts';
-import { BEND, SPINE } from '../../src/butiki/constants.ts';
 import { Mind } from '../../src/butiki/mind.ts';
 import { distance, wrap } from '../../src/maths.ts';
 

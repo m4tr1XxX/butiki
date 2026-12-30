@@ -37,7 +37,7 @@ export default defineConfig([
             'max-depth': ['error', LIMIT.NESTING],
             'max-params': ['error', LIMIT.PARAMETERS],
             'no-nested-ternary': 'error',
-            'no-console': 'error',
+            'no-console': ['error', { allow: ['error'] }],
             '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
         },
     },

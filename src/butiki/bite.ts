@@ -1,6 +1,8 @@
+/* CONSTANTS */
+import { BITE, REACH } from './constants.ts';
+
 /* UTILS */
 import { angleBetween, clamp, lerp, toward, wrap } from '../maths.ts';
-import { BITE, REACH } from './constants.ts';
 
 /* TYPES */
 import type { Placed, Point } from '../types/index.ts';
@@ -68,7 +70,8 @@ export class Bite {
         }
         const down = clamp((BITE.SWALLOW_SECONDS - this.left) * BITE.SWALLOW_SPEED, 0, BITE.THROAT);
         const { x, y } = this.body.on(down, 0);
-        const turn = this.body.nodes[0].angle - this.bitten;
+        const [nose] = this.body.nodes;
+        const turn = nose.angle - this.bitten;
         return { x, y, turn, size: clamp(this.left / BITE.SWALLOW_SECONDS, BITE.SMALLEST, 1) };
     }
 

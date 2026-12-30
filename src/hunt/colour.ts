@@ -2,6 +2,7 @@
 import type { Measured } from '../types/index.ts';
 
 const HEX = 16;
+const HEX_DIGITS = 2;
 const BRIGHTEST = 255;
 const PARTS = 3;
 
@@ -21,7 +22,7 @@ function parse(hex: string) {
 }
 
 function print(color: number[]) {
-    const parts = color.map((part) => Math.round(part).toString(HEX).padStart(2, '0'));
+    const parts = color.map((part) => Math.round(part).toString(HEX).padStart(HEX_DIGITS, '0'));
     return `#${parts.join('')}`;
 }
 

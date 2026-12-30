@@ -1,6 +1,8 @@
+/* CONSTANTS */
+import { LEG, SPINE } from './constants.ts';
+
 /* UTILS */
 import { angleBetween, clamp, distance, RIGHT_ANGLE, toward } from '../maths.ts';
-import { LEG, SPINE } from './constants.ts';
 import { unitsIn } from './feet.ts';
 
 /* TYPES */
@@ -27,7 +29,8 @@ export function knotsOf(mesh: Mesh): Knot[] {
     const bones = bonesOf(mesh);
     const measure = ({ x, y }: Point, bone: number, share: number): Hold => {
         if (bone < 0) {
-            return { ...ON_SPINE[0], share };
+            const [spine] = ON_SPINE;
+            return { ...spine, share };
         }
         const from = bones[bone];
         const way = toward(from.angle);

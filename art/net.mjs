@@ -58,9 +58,13 @@ export class Net {
         if (!this.hasPixels(column, row)) {
             return;
         }
-        const top = [this.pointAt(column, row), this.pointAt(column + 1, row)];
-        const bottom = [this.pointAt(column, row + 1), this.pointAt(column + 1, row + 1)];
-        const ids = [...top, ...bottom].map((point) => this.ids[point]);
+        const corners = [
+            this.pointAt(column, row),
+            this.pointAt(column + 1, row),
+            this.pointAt(column, row + 1),
+            this.pointAt(column + 1, row + 1),
+        ];
+        const ids = corners.map((point) => this.ids[point]);
         if (!ids.every((one) => ids.every((other) => isJoined(one, other)))) {
             const place = `${column * CELL}, ${row * CELL}`;
             console.log(
@@ -69,7 +73,8 @@ export class Net {
             return;
         }
         const triangles = ids.some((id) => id > PART.BODY) ? this.legs : this.trunk;
-        triangles.push(...top, bottom[0], top[1], bottom[1], bottom[0]);
+        const [top_left, top_right, low_left, low_right] = corners;
+        triangles.push(top_left, top_right, low_left, top_right, low_right, low_left);
     }
 
     /** Whether there is anything to see in this square, or just beside it. */
@@ -150,8 +155,9 @@ export class Net {
      * the tail, so the tail is the end of the list.
      */
     tailFrom(top) {
-        return this.trunk.findIndex(
-            (point, index) => index % CORNERS === 0 && this.points[point][1] >= top,
-        );
+        return this.trunk.findIndex((point, index) => {
+            const [, y] = this.points[point];
+            return index % CORNERS === 0 && y >= top;
+        });
     }
 }

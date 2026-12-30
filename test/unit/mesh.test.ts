@@ -2,8 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-/* UTILS */
+/* CONSTANTS */
 import { SPINE } from '../../src/butiki/constants.ts';
+
+/* UTILS */
 import { unitsIn } from '../../src/butiki/feet.ts';
 
 /* TYPES */

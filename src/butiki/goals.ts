@@ -1,6 +1,8 @@
+/* CONSTANTS */
+import { EDGE, GRAB, NEAR, SPINE } from './constants.ts';
+
 /* UTILS */
 import { angleBetween, clamp, distance, random, RIGHT_ANGLE, toward } from '../maths.ts';
-import { EDGE, GRAB, NEAR, SPINE } from './constants.ts';
 
 /* TYPES */
 import type { Box, Goal, Point } from '../types/index.ts';

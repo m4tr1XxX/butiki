@@ -61,7 +61,8 @@ async function film(page) {
 }
 
 async function saveClip(frames) {
-    const { width, height, channels } = frames[0].info;
+    const [{ info }] = frames;
+    const { width, height, channels } = info;
     const raw = { width, height: height * frames.length, channels, pageHeight: height };
     await sharp(Buffer.concat(frames.map(({ data }) => data)), { raw, limitInputPixels: false })
         .webp({ ...WEBP, delay: frames.map(() => FRAME) })

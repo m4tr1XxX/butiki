@@ -134,5 +134,6 @@ export function corner(box: DOMRect, card: DOMRect) {
         const is_beside = box.right < x - GAP || box.left > x + card.width + GAP;
         return is_beside || box.bottom < y - GAP || box.top > y + card.height + GAP;
     };
-    return CORNERS.find(isClear) ?? CORNERS[0];
+    const [first] = CORNERS;
+    return CORNERS.find(isClear) ?? first;
 }

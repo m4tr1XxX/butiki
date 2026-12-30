@@ -13,6 +13,20 @@
     pointer-events: none !important;
 }
 
+/* Not on the host: there a page could change them. */
+.card,
+.ring {
+    --card: #06281e;
+    --card-foreground: #fff6df;
+    --primary: #ffb524;
+    --secondary: #1b4a3b;
+    --success: #a8efcf;
+    --destructive: #ff9fb0;
+    --ring: #d92a4b;
+    --ring-halo: #fff9;
+    --shadow: #0006;
+}
+
 * {
     box-sizing: border-box;
 }
@@ -50,8 +64,8 @@ canvas,
     left: 0;
     top: 0;
     border-radius: 6px;
-    outline: 3px dashed #d92a4b;
-    box-shadow: 0 0 0 4px #fff9;
+    outline: 3px dashed var(--ring);
+    box-shadow: 0 0 0 4px var(--ring-halo);
 }
 
 .card {
@@ -63,9 +77,10 @@ canvas,
     overflow: auto;
     padding: 18px 20px 20px;
     border-radius: 8px;
-    background: #06281e;
-    box-shadow: 0 6px 30px #0006;
-    color: #fff6df;
+    background: var(--card);
+    box-shadow: 0 6px 30px var(--shadow);
+    color: var(--card-foreground);
+    /* In pixels on purpose: a relative size would follow the page's own, and some set that to 10. */
     font:
         400 16px/1.45 system-ui,
         sans-serif;
@@ -96,11 +111,11 @@ p {
 }
 .count {
     margin: 0 44px 8px 0;
-    color: #a8efcf;
+    color: var(--success);
     font-size: 14px;
 }
 .note {
-    color: #ffb524;
+    color: var(--primary);
     font-weight: 700;
 }
 a {
@@ -124,10 +139,10 @@ ins {
     text-decoration: none;
 }
 del {
-    color: #ff9fb0;
+    color: var(--destructive);
 }
 ins {
-    color: #a8efcf;
+    color: var(--success);
 }
 del::before {
     content: 'Now: ';
@@ -147,7 +162,7 @@ ins::before {
     padding: 0 8px;
     border: 0;
     border-radius: 4px;
-    background: #1b4a3b;
+    background: var(--secondary);
     color: inherit;
     font: inherit;
     cursor: pointer;
@@ -160,13 +175,13 @@ ins::before {
     flex-basis: 100%;
 }
 .buttons button.main {
-    background: #ffb524;
-    color: #06281e;
+    background: var(--primary);
+    color: var(--card);
     font-weight: 700;
 }
 .buttons button[aria-pressed='true'] {
-    background: #a8efcf;
-    color: #06281e;
+    background: var(--success);
+    color: var(--card);
 }
 .card button.close {
     position: absolute;
@@ -179,9 +194,9 @@ ins::before {
     line-height: 1;
 }
 :is(.card, button, a):focus-visible {
-    outline: 3px solid #fff6df;
+    outline: 3px solid var(--card-foreground);
     outline-offset: 2px;
-    box-shadow: 0 0 0 5px #06281e;
+    box-shadow: 0 0 0 5px var(--card);
 }
 
 @media (max-width: 480px) {

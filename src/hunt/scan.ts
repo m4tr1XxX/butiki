@@ -5,6 +5,9 @@ import type { Bug, Copy, Measured, Options, Scanner } from '../types/index.ts';
 /** WCAG 2.2, levels A and AA: the rules most accessibility laws ask for. */
 export const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
+/** For how see-through something is. */
+const DECIMALS = 2;
+
 const WORST_FIRST = ['critical', 'serious', 'moderate', 'minor'];
 
 /** How see-through an element is, with everything it is in. 1 is solid. */
@@ -15,7 +18,7 @@ function opacityOf(element: Element) {
         opacity *= Number(getComputedStyle(next).opacity);
         next = next.parentElement ?? (next.getRootNode() as ShadowRoot).host;
     }
-    return Number(opacity.toFixed(2));
+    return Number(opacity.toFixed(DECIMALS));
 }
 
 /** Picks what we use from the numbers axe-core gives, in our own names. */

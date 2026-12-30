@@ -1,5 +1,4 @@
-/* UTILS */
-import { angleBetween, clamp, distance, random, RIGHT_ANGLE, wrap } from '../maths.ts';
+/* CONSTANTS */
 import {
     BITE,
     BURST,
@@ -12,6 +11,9 @@ import {
     SPEED,
     SPINE,
 } from './constants.ts';
+
+/* UTILS */
+import { angleBetween, clamp, distance, random, RIGHT_ANGLE, wrap } from '../maths.ts';
 import { Bite } from './bite.ts';
 import { awayFrom, beside, edgeX, isTouching, nearest, onEdge, upright } from './goals.ts';
 import { ease, keepNear, lickSometimes, lieStraight } from './moves.ts';

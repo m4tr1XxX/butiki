@@ -19,6 +19,7 @@ const RING_GAP = 7;
 export class Card {
     readonly layer: Layer;
     readonly canvas = make('canvas', { ariaHidden: 'true' });
+    private readonly message = make('div', { role: 'status' });
     private readonly frame = make('div', { className: 'ring', hidden: true });
     private readonly moths = make('div', { className: 'moths' });
     private readonly count = make('p', { className: 'count' });
@@ -61,7 +62,8 @@ export class Card {
     }
 
     /** Shows a new message, without the result of the last one. */
-    tell({ title, why, before, after, url }: Message) {
+    tell({ title, why, before, after, url }: Message, role: 'status' | 'alert' = 'status') {
+        this.message.role = role;
         this.title.textContent = title;
         this.why.textContent = why ?? '';
         this.code.replaceChildren(
@@ -83,7 +85,7 @@ export class Card {
 
     /** Says that the page could not be checked, and lets people try again. */
     showTripped() {
-        this.tell(MESSAGE.TRIPPED);
+        this.tell(MESSAGE.TRIPPED, 'alert');
         this.update({ ...NO_BUTTONS, can_check: true });
     }
 
@@ -147,11 +149,12 @@ export class Card {
         const { count, title, why, code, result } = this;
         const close = makeButton('×', 'close', onClose);
         close.ariaLabel = 'Close';
+        this.message.append(count, title, why, code, result);
         this.buttons.append(this.eat, this.copy, this.check, this.hold);
         return make(
             'section',
             { className: 'card', ariaLabel: 'Butiki', tabIndex: -1 },
-            make('div', { role: 'status' }, count, title, why, code, result),
+            this.message,
             this.link,
             this.buttons,
             close,

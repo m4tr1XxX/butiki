@@ -1,6 +1,8 @@
+/* CONSTANTS */
+import { BEND, HEAD, LICK, LUMP, NEW_TAIL, SPINE, SWING, WAG } from './constants.ts';
+
 /* UTILS */
 import { angleBetween, clamp, lerp, RIGHT_ANGLE, toward, wrap } from '../maths.ts';
-import { BEND, HEAD, LICK, LUMP, NEW_TAIL, SPINE, SWING, WAG } from './constants.ts';
 import { createFeet, walk } from './feet.ts';
 
 /* TYPES */

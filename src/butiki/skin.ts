@@ -1,7 +1,9 @@
+/* CONSTANTS */
+import { BREATH, LUMP, NEW_TAIL, SPINE } from './constants.ts';
+
 /* UTILS */
 import { clamp, RIGHT_ANGLE, toward } from '../maths.ts';
 import { along } from './body.ts';
-import { BREATH, LUMP, NEW_TAIL, SPINE } from './constants.ts';
 import { unitsIn } from './feet.ts';
 import { bendLeg, knotsOf, ON_SPINE, onBone } from './net.ts';
 import { createGl } from './webgl.ts';

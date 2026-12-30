@@ -1,6 +1,8 @@
+/* CONSTANTS */
+import { LICK, MOTION, OUTSIDE, SPEED, SPINE } from './constants.ts';
+
 /* UTILS */
 import { clamp, lerp, wrap } from '../maths.ts';
-import { LICK, MOTION, OUTSIDE, SPEED, SPINE } from './constants.ts';
 
 /* TYPES */
 import type { Box } from '../types/index.ts';

@@ -1,7 +1,9 @@
+/* CONSTANTS */
+import { OUTSIDE, SCALE } from './constants.ts';
+
 /* UTILS */
 import { clamp, RIGHT_ANGLE } from '../maths.ts';
 import { Body } from './body.ts';
-import { OUTSIDE, SCALE } from './constants.ts';
 import { Mind } from './mind.ts';
 import { Painter } from './painter.ts';
 import { Skin } from './skin.ts';

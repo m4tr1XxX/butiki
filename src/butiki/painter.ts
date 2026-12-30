@@ -1,6 +1,8 @@
+/* CONSTANTS */
+import { SPINE } from './constants.ts';
+
 /* UTILS */
 import { clamp, FULL_TURN, toward } from '../maths.ts';
-import { SPINE } from './constants.ts';
 import { curve, drawTongue, howFarOut } from './tongue.ts';
 
 /* TYPES */
@@ -118,10 +120,11 @@ export class Painter {
         }
         dropped.age += seconds;
         const { nodes, age } = dropped;
+        const [root] = nodes;
         const twitch = DROPPED.TWITCH * Math.max(0, 1 - age / DROPPED.TWITCH_SECONDS);
         for (let index = 1; index < nodes.length; index++) {
             const wave = Math.sin(age * DROPPED.SPEED - index * DROPPED.WAVE);
-            const angle = nodes[0].angle + wave * twitch * (index / nodes.length + DROPPED.ROOT);
+            const angle = root.angle + wave * twitch * (index / nodes.length + DROPPED.ROOT);
             const step = toward(angle, SPINE.GAP * this.body.scale);
             const ahead = nodes[index - 1];
             nodes[index] = { x: ahead.x - step.x, y: ahead.y - step.y, angle };

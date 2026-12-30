@@ -97,7 +97,8 @@ export class Hunter implements Hunt {
         try {
             const { bugs, to_judge } = await this.scanner.page();
             this.flock.start(bugs, to_judge);
-        } catch {
+        } catch (error) {
+            console.error('Butiki could not check this page.', error);
             this.card.showTripped();
             return;
         }

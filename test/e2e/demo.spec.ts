@@ -39,7 +39,9 @@ test('it can be started again', async ({ page }) => {
     await expect(moths(page)).toHaveCount(5);
 });
 
-test('when a check fails, it can be tried again', async ({ page }) => {
+test('when a check fails, it says so, logs why, and can be tried again', async ({ page }) => {
+    const logged: string[] = [];
+    page.on('console', (message) => logged.push(`${message.type()}: ${message.text()}`));
     await page.goto('http://demo.test/index.html');
     await expect(moths(page)).toHaveCount(5);
     // The next one to read the page trips, once.
@@ -54,9 +56,12 @@ test('when a check fails, it can be tried again', async ({ page }) => {
     );
     await page.getByRole('button', { name: 'Start again' }).click();
     await expect(page.getByRole('heading', { name: 'The butiki tripped' })).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('The butiki tripped');
     await expect(page.getByText('Broken on purpose')).toHaveCount(0);
+    expect(logged.join('\n')).toMatch(/^error: .*Broken on purpose/m);
     await page.getByRole('button', { name: 'Check again' }).click();
     await expect(moths(page)).toHaveCount(5);
+    await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 test('on a phone the card is small, and never lies on the bug', async ({ page }) => {
@@ -122,4 +127,12 @@ test('the first Tab leads past the banner, straight to the shop', async ({ page 
     await expect(skip).toBeInViewport();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('main')).toBeFocused();
+});
+
+test('the text grows with the size someone set in the browser', async ({ page }) => {
+    const browser_settings = await page.context().newCDPSession(page);
+    await browser_settings.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    await page.goto('http://demo.test/index.html');
+    await expect(page.getByText('Lamps for small rooms')).toHaveCSS('font-size', '52px');
+    await expect(page.getByRole('button', { name: 'Start again' })).toHaveCSS('font-size', '32px');
 });
